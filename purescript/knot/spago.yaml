@@ -1,0 +1,17 @@
+package:
+  name: knot
+  version: 0.0.1
+  dependencies:
+    - arrays
+    - control
+    - effect
+    - either
+    - foldable-traversable
+    - maybe
+    - ordered-collections
+    - prelude
+    - refs
+    - strings
+    - tuples
+    - web-html
+    - web-url

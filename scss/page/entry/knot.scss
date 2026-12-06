@@ -1,0 +1,301 @@
+.knot-figure {
+  color-scheme: light;
+  --surface: #fefffe;
+  --panel: #fff;
+  --text: #333;
+  --muted: #555;
+  --border: #aaa;
+  --frame: #338;
+  --purple: #635088;
+  --accent: #338;
+  --control: #eee;
+  --hover: #fed;
+  --highlight: #fff9bd;
+  --highlight-ink: #333;
+  --error: #aa2020;
+  --red: #a02725;
+  --green: #216740;
+  --yellow: #755500;
+  --blue: #244e9a;
+  color: var(--text);
+  background: var(--surface);
+  border: solid var(--frame);
+  border-width: 1px 1px 1px 4px;
+  padding: clamp(0.45rem, 2vw, 1rem);
+  margin: 1.5rem 0;
+  scroll-margin-top: 4rem;
+  min-width: 0;
+  font:
+    0.875rem/1.5 Helvetica Neue,
+    Helvetica,
+    Arial,
+    sans-serif;
+
+  @media (min-width: 960px) {
+    margin-right: -2.5rem;
+    margin-left: -2.5rem;
+  }
+
+  .knot-diagram {
+    display: flex;
+    background: var(--panel);
+  }
+  .knot-labels {
+    flex: 0 0 66px;
+    border-right: 1px solid var(--border);
+  }
+  .knot-labels text {
+    fill: var(--text);
+    font: 600 14px monospace;
+  }
+  .knot-labels .knot-sub {
+    fill: var(--muted);
+    font:
+      10px system-ui,
+      sans-serif;
+  }
+  .knot-scroll {
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    overflow: auto;
+    overscroll-behavior-x: contain;
+  }
+  .knot-grid {
+    display: block;
+    max-width: none;
+  }
+  .knot-column {
+    fill: var(--highlight);
+  }
+  .knot-cell,
+  .knot-token {
+    --ink: var(--text);
+  }
+  .unknown,
+  .pending {
+    --ink: var(--muted);
+  }
+  .red {
+    --ink: var(--red);
+  }
+  .green {
+    --ink: var(--green);
+  }
+  .yellow {
+    --ink: var(--yellow);
+  }
+  .blue {
+    --ink: var(--blue);
+  }
+  .error {
+    --ink: var(--error);
+  }
+  .knot-value {
+    fill: var(--ink);
+    text-anchor: middle;
+    dominant-baseline: middle;
+    font: 700 17px monospace;
+  }
+  .knot-index {
+    fill: var(--muted);
+    text-anchor: middle;
+    font: 11px monospace;
+  }
+  .knot-cell rect,
+  .knot-token circle {
+    fill: var(--surface);
+    stroke: var(--border);
+  }
+  .knot-cell[data-row="result"] rect,
+  .knot-cell[data-row="alias"] rect {
+    stroke: var(--purple);
+  }
+  .knot-cell.pending rect {
+    stroke-dasharray: 2 2;
+    opacity: 0.8;
+  }
+  .knot-cell.active rect {
+    stroke-width: 2;
+  }
+  .knot-cell.error rect {
+    stroke: var(--error);
+  }
+  .knot-token circle {
+    stroke: var(--ink);
+  }
+  .knot-share {
+    stroke: var(--purple);
+    opacity: 0.2;
+    fill: none;
+  }
+  .knot-feedback-pulse {
+    fill: var(--purple);
+    stroke: var(--surface);
+    stroke-width: 1;
+  }
+  .knot-share-head {
+    fill: var(--purple);
+  }
+  .knot-share.revealed {
+    opacity: 0.48;
+  }
+  .knot-share.incoming,
+  .knot-share.outgoing {
+    stroke-width: 2.5;
+    opacity: 1;
+  }
+  .tracing-feedback .knot-column,
+  .tracing-feedback .knot-edge {
+    visibility: hidden;
+  }
+  .tracing-feedback .knot-cell.active rect {
+    stroke-width: 1;
+  }
+  .knot-edge {
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+  .knot-edge.inspection {
+    stroke: var(--muted);
+    stroke-dasharray: 3 4;
+    stroke-width: 1.4;
+  }
+  .knot-edge.conflicting {
+    stroke: var(--error);
+  }
+  .knot-head {
+    fill: var(--accent);
+  }
+  .knot-head.conflicting {
+    fill: var(--error);
+  }
+
+  .knot-key,
+  .knot-controls,
+  .knot-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.9rem;
+    align-items: center;
+    margin-top: 0.75rem;
+  }
+  .knot-fields {
+    margin: 0 0 0.85rem;
+  }
+  .knot-fields small {
+    flex-basis: 100%;
+  }
+  .knot-key {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .knot-key span:first-child::before,
+  .knot-key span:nth-child(2)::before {
+    content: "";
+    display: inline-block;
+    vertical-align: middle;
+    width: 0.8rem;
+    margin-right: 0.3rem;
+    border-top: 2px solid var(--purple);
+  }
+  .knot-key span:nth-child(2)::before {
+    border-top: 2px dashed var(--muted);
+  }
+
+  button,
+  select,
+  input:not([type="range"]) {
+    font: inherit;
+    color: var(--text);
+    background: var(--control);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 0.25rem 0.45rem;
+    min-height: 2rem;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.53;
+  }
+  button:hover:not(:disabled),
+  select:hover {
+    background: var(--hover);
+    border-color: var(--accent);
+  }
+  input:not([type="range"]) {
+    background: var(--panel);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  [aria-invalid="true"] {
+    border-color: var(--error);
+  }
+  .knot-input {
+    width: 11rem;
+    max-width: 55vw;
+  }
+  .knot-period {
+    width: 4rem;
+  }
+  .knot-timeline {
+    flex: 1 1 100%;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .knot-timeline input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--accent);
+  }
+  .knot-timeline output {
+    min-width: 6ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .knot-description {
+    margin-top: 0.75rem;
+  }
+  .knot-reduction,
+  .knot-key code,
+  .knot-code code {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font-family: ui-monospace, monospace;
+  }
+  .knot-reduction {
+    display: block;
+    min-height: 1.5em;
+  }
+  .knot-status {
+    min-height: 1.5em;
+    margin: 0;
+  }
+  pre.knot-code {
+    margin: 0.55rem 0 0;
+    padding: 0.45rem 0;
+    background: var(--control);
+    overflow: auto;
+    font-size: 0.8rem;
+  }
+  .knot-code span {
+    display: inline-block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 0.45rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .knot-code span.active {
+    color: var(--highlight-ink);
+    background: var(--highlight);
+    box-shadow: inset 3px 0 var(--frame);
+  }
+}
