@@ -236,6 +236,12 @@ examples :: Array Example
 examples =
   [ { name: "Period 3 conflict", input: defaultInput, period: 3 }
   , { name: "Period 3 compatible", input: "?g?rgy?g?rgy", period: 3 }
+  , { name: "Wildcard tileable", input: "rgb?g?", period: 3 }
+  , { name: "3-hop backfill conflict", input: "r?g????????b", period: 3 }
+  , { name: "Prefix wildcard", input: "?g?r?y?g?b", period: 3 }
+  , { name: "Early stop (period 3)", input: "rgyr?b??????", period: 3 }
+  , { name: "Short period 3 match", input: "rg?r?g?", period: 3 }
+  , { name: "Short period 2 conflict", input: "rg?r?g?", period: 2 }
   , { name: "Period 4 conflict", input: "???r???r???b", period: 4 }
   , { name: "All unknowns", input: "????????", period: 3 }
   , { name: "Immediate conflict", input: "ab", period: 1 }
@@ -399,7 +405,7 @@ describe mode step = case step.kind of
     _ -> "res[" <> show step.index <> "] = '" <> step.input <> "'"
   FeedbackStep s -> case mode of
     Compare ->
-      "compatible '" <> step.input <> "' '" <> s.feedback <> "' = "
+      "match '" <> step.input <> "' '" <> s.feedback <> "' = "
         <> if s.outcome == ConflictOutcome then "False" else "True"
     _ ->
       "pick '" <> step.input <> "' '" <> s.feedback <> "' = '" <> s.output <> "'"

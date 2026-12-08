@@ -96,7 +96,7 @@ for (let size = 1; size <= 7; size++) {
 // Use the published definition as reproduced in the article. Recording each
 // emitted character also checks that the two implementations stop at the same index.
 const article = readFileSync(
-  new URL("../../../copy/entries/tying-the-knot-visually.md", import.meta.url),
+  new URL("../../../copy/entries/advent-knot.md", import.meta.url),
   "utf8",
 );
 const definition = article.match(/~~~haskell\n(goodPrefix ::[\s\S]+?)\n~~~/)[1];

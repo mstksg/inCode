@@ -10,7 +10,11 @@ export const mountFigures = (api) => () => {
   const mount = () => {
     document
       .querySelectorAll(".knot-figure")
-      .forEach((root, index) => mountFigure(root, index, api));
+      .forEach((root, index) =>
+        root.classList.contains("knot-tiler")
+          ? mountTiler(root, index, api)
+          : mountFigure(root, index, api),
+      );
     api.onReady();
   };
   if (document.readyState === "loading") {
@@ -445,5 +449,255 @@ function mountFigure(root, id, api) {
     button("play").disabled = false;
     timeline.disabled = false;
     seek(0);
+  })();
+}
+
+function mountTiler(root, id, api) {
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const diagramHeight = 226;
+
+  root.innerHTML = `
+    <div class="knot-fields">
+      <label>Example <select class="knot-example"><option value="">Custom</option>
+        ${api.examples.map((ex, i) => `<option value="${i}">${ex.name}</option>`).join("")}
+      </select></label>
+      <label>Input <input class="knot-input" type="text" maxlength="${api.maxInputLength}" spellcheck="false"
+        autocomplete="off" autocapitalize="off" aria-describedby="knot-help-${id}"></label>
+      <small id="knot-help-${id}">Enumerates candidates from "roygbv" (up to 300 steps).</small>
+    </div>
+    <div class="knot-diagram">
+      <svg class="knot-labels" width="66" height="${diagramHeight}" aria-hidden="true">
+        <text x="9" y="${inputY}">target</text>
+        <text x="9" y="${resultY}">cycled</text>
+        <text x="9" y="${aliasY}">cand</text>
+      </svg>
+      <div class="knot-scroll" tabindex="0" role="region" aria-label="Scrollable candidate diagram" aria-keyshortcuts="ArrowLeft ArrowRight Home End Space">
+        <svg class="knot-grid" height="${diagramHeight}" role="img"></svg>
+      </div>
+    </div>
+    <div class="knot-controls">
+      <button type="button" data-action="play">Play</button>
+      <button type="button" data-action="reset">Reset</button>
+      <label class="knot-speed">Speed <select aria-label="Playback speed">
+        <option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+      </select></label>
+      <div class="knot-timeline">
+        <button type="button" data-action="previous" aria-label="Previous candidate" title="Previous candidate">←</button>
+        <input type="range" min="1" aria-label="Candidate step">
+        <button type="button" data-action="next" aria-label="Next candidate" title="Next candidate">→</button>
+        <output></output>
+      </div>
+    </div>
+    <div class="knot-description">
+      <div><code class="knot-reduction"></code><p class="knot-status" role="status"></p></div>
+    </div>`;
+
+  const find = (selector) => root.querySelector(selector);
+  const grid = find(".knot-grid");
+  const scroller = find(".knot-scroll");
+  const timeline = find(".knot-timeline input");
+  const counter = find(".knot-timeline output");
+  const status = find(".knot-status");
+  const equation = find(".knot-reduction");
+  const button = (action) => find(`[data-action="${action}"]`);
+  const editor = find(".knot-input");
+  const preset = find(".knot-example");
+
+  let input = "";
+  let syncedPeriod = 1;
+  let result = { steps: [], found: false, truncated: false };
+  let cursor = 1;
+  let playing = false;
+  let timer = null;
+  let valid = true;
+
+  function cell(index, y, value, stateClass) {
+    return `<g class="knot-cell ${api.tone(value)} ${stateClass}" transform="translate(${x(index)} ${y})">
+      <rect x="-14" y="-14" width="28" height="28"/>
+      <text class="knot-value" y="1">${value}</text>
+      <text class="knot-index" y="24">${index}</text>
+    </g>`;
+  }
+
+  function render() {
+    const steps = result.steps;
+    const step = steps[cursor - 1];
+    const width = Math.max(1, input.length) * pitch;
+    grid.setAttribute("width", width);
+    grid.setAttribute("viewBox", `0 0 ${width} ${diagramHeight}`);
+    timeline.min = steps.length ? 1 : 0;
+    timeline.max = steps.length;
+    timeline.value = steps.length ? cursor : 0;
+    counter.value = `${steps.length ? cursor : 0} / ${steps.length}`;
+    button("play").textContent = playing ? "Pause" : "Play";
+    button("previous").disabled = !valid || cursor <= 1;
+    button("next").disabled = !valid || cursor >= steps.length;
+    button("reset").disabled = !valid || cursor <= 1;
+
+    if (!step) {
+      grid.innerHTML = "";
+      equation.textContent = "";
+      return;
+    }
+
+    const checks = step.checks;
+    const mismatchIdx = step.matched ? -1 : checks.length - 1;
+    const topCells = Array.from(input, (ch, i) => {
+      const state =
+        i < checks.length
+          ? checks[i].matched
+            ? "tiler-match"
+            : "tiler-mismatch"
+          : "tiler-unreached";
+      return cell(i, inputY, ch, state);
+    }).join("");
+    const candCells = Array.from(step.candidate, (ch, i) =>
+      cell(i, aliasY, ch, "tiler-seed"),
+    ).join("");
+    const cycledCells = Array.from(input, (_, i) => {
+      if (i < checks.length) {
+        const c = checks[i];
+        return cell(
+          i,
+          resultY,
+          c.tile,
+          c.matched ? "tiler-match" : "tiler-mismatch",
+        );
+      }
+      return cell(i, resultY, "·", "pending");
+    }).join("");
+    const colHighlight =
+      mismatchIdx >= 0
+        ? `<rect class="knot-column knot-column-mismatch" x="${x(mismatchIdx) - 18}" y="3" width="36" height="${resultY + 28}"/>`
+        : "";
+    grid.innerHTML = `${colHighlight}${topCells}${cycledCells}${candCells}`;
+    equation.textContent = `candidate #${step.number} (length ${step.tileLength}): "${step.candidate}"`;
+    if (step.matched) {
+      status.textContent = `Match! "${step.candidate}" tiles "${input}".`;
+    } else if (cursor === steps.length && result.truncated) {
+      status.textContent = `Mismatch at index ${mismatchIdx}. Stopped after ${steps.length} candidates.`;
+    } else {
+      const c = checks[mismatchIdx];
+      status.textContent = `Mismatch at index ${mismatchIdx}: '${c.tile}' ≠ '${c.target}'.`;
+    }
+  }
+
+  function stop() {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    playing = false;
+  }
+
+  function seek(next) {
+    stop();
+    cursor = Math.max(1, Math.min(next, result.steps.length));
+    render();
+  }
+
+  function tick() {
+    if (!playing || cursor >= result.steps.length) {
+      stop();
+      render();
+      return;
+    }
+    cursor += 1;
+    render();
+    if (cursor < result.steps.length) {
+      const speed = Number(find(".knot-speed select").value);
+      const delay = (motion.matches ? 240 : 110) / speed;
+      timer = setTimeout(tick, delay);
+    } else {
+      stop();
+      render();
+    }
+  }
+
+  function toggle() {
+    if (playing) {
+      stop();
+      render();
+    } else if (result.steps.length > 0) {
+      if (cursor >= result.steps.length) cursor = 1;
+      playing = true;
+      render();
+      const speed = Number(find(".knot-speed select").value);
+      timer = setTimeout(tick, (motion.matches ? 240 : 110) / speed);
+    }
+  }
+
+  button("play").addEventListener("click", toggle);
+  button("previous").addEventListener("click", () => seek(cursor - 1));
+  button("next").addEventListener("click", () => seek(cursor + 1));
+  button("reset").addEventListener("click", () => seek(1));
+  timeline.addEventListener("input", () => seek(Number(timeline.value)));
+  scroller.addEventListener("keydown", (event) => {
+    const actions = {
+      ArrowLeft: () => seek(cursor - 1),
+      ArrowRight: () => seek(cursor + 1),
+      Home: () => seek(1),
+      End: () => seek(result.steps.length),
+      " ": toggle,
+    };
+    if (
+      !valid ||
+      !Object.hasOwn(actions, event.key) ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
+    event.preventDefault();
+    actions[event.key]();
+  });
+
+  function configure() {
+    const nextPeriod = Math.max(
+      1,
+      Math.min(syncedPeriod, editor.value.length || 1),
+    );
+    const check = api.validate(editor.value, String(nextPeriod));
+    editor.setAttribute("aria-invalid", String(!check.validInput));
+    valid = check.validInput;
+    if (!valid) {
+      stop();
+      status.textContent = check.error;
+      button("play").disabled = true;
+      button("next").disabled = true;
+      timeline.disabled = true;
+      return;
+    }
+    const unchanged = input === editor.value;
+    api.setModel(editor.value, check.period)();
+    if (unchanged) {
+      button("play").disabled = false;
+      timeline.disabled = false;
+      seek(1);
+    }
+  }
+
+  preset.addEventListener("change", () => {
+    if (preset.value === "") return;
+    const ex = api.examples[Number(preset.value)];
+    if (!ex) return;
+    editor.value = ex.input;
+    syncedPeriod = ex.period;
+    configure();
+  });
+  editor.addEventListener("input", () => {
+    preset.value = "";
+    configure();
+  });
+
+  api.subscribe((model) => () => {
+    valid = true;
+    input = model.input;
+    syncedPeriod = model.period;
+    result = api.traceTiler(input);
+    editor.value = input;
+    editor.setAttribute("aria-invalid", "false");
+    preset.value = api.presetIndex(input, syncedPeriod);
+    button("play").disabled = false;
+    timeline.disabled = false;
+    seek(1);
   })();
 }

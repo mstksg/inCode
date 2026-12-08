@@ -68,6 +68,9 @@
   .knot-column {
     fill: var(--highlight);
   }
+  .knot-column-mismatch {
+    fill: rgba(170, 32, 32, 0.11);
+  }
   .knot-cell,
   .knot-token {
     --ink: var(--text);
@@ -117,6 +120,20 @@
   }
   .knot-cell.active rect {
     stroke-width: 2;
+  }
+  .knot-cell.tiler-seed rect {
+    fill: rgba(51, 51, 136, 0.09);
+  }
+  .knot-cell.tiler-match rect {
+    stroke: var(--green);
+    stroke-width: 1.5;
+  }
+  .knot-cell.tiler-mismatch rect {
+    stroke: var(--error);
+    stroke-width: 2;
+  }
+  .knot-cell.tiler-unreached {
+    opacity: 0.42;
   }
   .knot-cell.error rect {
     stroke: var(--error);
