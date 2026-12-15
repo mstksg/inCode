@@ -3,34 +3,13 @@ title: "Shift-Register Tape Scans: Tying the Knot on Advent of Code (Interactive
 categories: Haskell
 tags: advent of code, laziness
 create-time: 2026/12/05 12:00:00
+date: 2026/12/15 14:30:58
 series: Advent of Code
 identifier: advent-knot
 slug: shift-register-tape-scans
 css: /css/page/entry/knot.css
 script: /purescript/knot.js
 ---
-
-<!--
-Writing tools (all figures share a synced Example/Input/Period store):
-
-  Figures (Pandoc fenced divs):
-    ::::: {#some-id .knot-figure}                  Fused mode (5-line pick, '!' conflict)
-    ::::: {#some-id .knot-figure .knot-compare}    Shifted-input comparison mode
-    ::::: {#some-id .knot-figure .knot-backfill}   Backfill-only mode (2-line pick)
-    ::::: {#some-id .knot-figure .knot-tiler}      Brute-force findTilerWild enumerator
-    ::::: {#some-id .knot-figure .knot-fibs}       Fibonacci knot-tying animation
-
-  Prose links that load an input/period into all figures:
-    [`ab??????` at period 1](?input=ab??????&period=1){.loadknot}
-    (Add #some-id if you also want a hash; URL ?input=...&period=... works on page load too.)
-
-  Anchor links to figures:
-    [the fused diagram](#knot-fused)
-
-  Notes:
-    - Valid input: 1-128 chars of [a-zA-Z0-9?], period 1..length(input).
-    - Color tones in CSS: ?, !, r, g, y, b (other letters/digits render neutral).
--->
 
 *[Advent of Code][aoc2026]* 2026 just wrapped up! Did you all have fun
 this year?
@@ -56,26 +35,26 @@ This year, [Day 4][day4]'s (shortest repeating partial prefix) solution
 admitted a neat solution via knot-tying to zip a list with its own _future_
 self to build a chain that references itself. Knot-tying is maybe one of the
 more "mystical" (or "wat"-inducing) techniques you encounter when learning
-Haskell, but it is a actually a pretty common technique used to implement
-dynamic programming and other self-referential algorithms. On first glance
-usually reads quite bonkers and unhinged until you realize what is going on.
-So, I'll explain the solution here, and also present some interactive
-visualizations and animations to try to help explain it all in an intuitive
-way.
+Haskell, but it is a actually a pretty common technique used to implement So,
+I'll explain a solution here, and also present some interactive visualizations
+and animations to try to help explain it all in an intuitive way.
 
 [day4]: https://github.com/mstksg/advent-of-code/blob/main/reflections/2026/day04.md
-
-If you like these interactive explorers, you might also enjoy my [Game of Life
-Advent of Code][gol] post!
-
-[gol]: https://blog.jle.im/entry/degenerate-hyper-dimensional-game-of-life.html
 
 The Puzzle
 ----------
 
-Given a string like `rgbrgbr`, we want to find the minimal string we need
-that, when repeated, covers the original string. In this case, if we repeat
-`rgb`, we recover the original string.
+Given a string like `rgbrgbr`, we want to find the minimal string we need that,
+when repeated, covers the original string. In this case, if we repeat `rgb`, we
+recover the original string. For an extra complication, there are wildcard
+characters that can be filled by anything: ie `rgb?g?`, can be tiled with
+`rgb`, because if we repeat it we get:
+
+```
+target: rgb?g?
+cycled: rgbrgb
+        ^^^^^^
+```
 
 For the puzzle, the characters come from one of `roygbv`. So, a natural idea is
 to just enumerate all of the possible strings of those characters and see which
@@ -88,17 +67,7 @@ one of those tiles the original string.
 This is short-circuiting and lazy: each candidate can be ruled out as soon as
 its first mismatch hits, and we move on immediately.
 
-For an extra complication, in the problem, there are wildcard characters that can be
-filled by anything: ie `rgb?g?`, can be tiled with `rgb`, because if we repeat
-it:
-
-```
-target: rgb?g?
-cycled: rgbrgb
-        ^^^^^^
-```
-
-So we have to modify our equality predicate a bit:
+To account for wildcards, we just need to modify our equality predicate a bit:
 
 ```haskell
 !!!misc/advent-knot.hs "findTilerWild ::"
@@ -116,8 +85,8 @@ a hard one (see how long it has to search for?).
 
 Note that ie if we are trying to hit `royg`, it is still going to try _all_ 36
 of the `rrXX` candidates, even though none of them start with `ro`; our
-comparison process short-circuits within
-each trial, but the candidate tree search does not prune.
+comparison process short-circuits within each trial, but the candidate tree
+search does not prune.
 
 This solution incidentally _does_ work for Part 1 of the challenge with only
 short strings, but this isn't going to work for the longer input in Part 2,
@@ -126,19 +95,19 @@ sooooo let's rethink.
 Another Way
 -----------
 
-From observing the demo and examples, we can see that there is one catastrophic
-failure mode: that we did not prune the entire tree of possible candidates if
-we know they will all be duds.  Even if we knew all of `rrXX` will not work
-(because ie, the string starts with `ro`), our previous solution didn't prune
-that tree.
+From observing the demo, we can see that there is a catastrophic failure mode:
+we don't not prune the entire tree of possible candidates even if we know they
+will all be duds.  Even if we knew all of `rrXX` will fail (because ie, the
+string starts with `ro`), our previous solution doesn't prune that tree and
+tries them all.
 
 But, this sort of points to an idea for an optimization: there is on reason to
 try out anything that doesn't already match a prefix of the *target*. So, why
 not use the prefix as the starting point of our comparison?
 
-See, the entire puzzle is _really_ checking for _periodicity_, so we only need
-to compare the string against its lagged self.  If lagging the string by `3`
-gives you an equal string, then the string repeats with period `3`.
+The entire puzzle is _really_ checking for _periodicity_, so we only need to
+compare the string against its lagged self.  If lagging the string by `3` gives
+you the same string, then the string repeats with period `3`.
 
 For example, for `rgbrgbr`, we can try lags of 1, 2, 3...
 
@@ -192,12 +161,12 @@ You can step through [lag 1](?input=rgbrgbr&period=1#knot-shift){.loadknot},
 [lag 2](?input=rgbrgbr&period=2#knot-shift){.loadknot}, and [lag
 3](?input=rgbrgbr&period=3#knot-shift){.loadknot} to see the solver in action.
 
-Wildcards seem to work on either side work too: [`rgb?g?` at period
+We need to have wildcards work on either side work too: [`rgb?g?` at period
 3](?input=rgb?g?&period=3#knot-shift){.loadknot} finds the answer, and so does
 [`rg?rgy` at period 3](?input=rg?rgy&period=3#knot-shift){.loadknot}, where the
 `?` at index 2 lines up with the `y` at index 5.
 
-Wow! This is clean. But, it's incorrect. Do you see why? Try loading
+Wow! This is clean. But...it's incorrect. Do you see why? Try loading
 [`b?bgb?br` at period 2](?input=b?bgb?br&period=2#knot-shift){.loadknot} there
 and see:
 
@@ -211,20 +180,19 @@ The new method is too lenient: the `?` at index 5 is constrained to be a `g`
 (to match index 3), so the `r` at index 7 should trigger a failure. But the
 check can only ever compare `r` vs `?`, not the `g` we know it to be.
 
-Some other counter-examples where this gives a false positive for being too
-lenient are [`r?g` at period 1](?input=r?g&period=1#knot-shift){.loadknot},
-where the `?` gets compared against the `r` on one side and the `g` on the
-other, so the `r` and `g` themselves are never compared together. Also check
-out [`rgb?g?g` at period 3](?input=rgb?g?g&period=3#knot-shift){.loadknot},
-where adding an extra `g` to a true positive turns things into a false
-positive. Yikes.
+Some other counter-examples where this gives a false positive are [`r?g` at
+period 1](?input=r?g&period=1#knot-shift){.loadknot}, where the `?` gets
+compared against the `r` on one side and the `g` on the other, so the `r` and
+`g` themselves are never compared together. Also check out [`rgb?g?g` at period
+3](?input=rgb?g?g&period=3#knot-shift){.loadknot}, where adding an extra `g` to
+a true positive turns things into a false positive. Yikes.
 
 Tying the Knot
 --------------
 
-What we really want to do is to "fill in" the `?`s with what they were filled
-in the last time they were encountered. Here, `G` will represent the filled in
-versions.
+What we really want to do is to "fill in" the future `?`s with what they were
+filled in the last time they were encountered. Here, `G` will represent the
+filled in versions.
 
 ```
 b?|bgbGbr
@@ -238,7 +206,8 @@ letter from two characters back (lag 2)
 This interplay is a little interesting...as we unfold, we fill in, and as we
 see future `?`s, we fill in based on the values we filled in recently.
 
-This is how the `fibs = 1 : 1 : zipWith (+) fibs (tail fibs)` trick works:
+This might sound familiar -- it's how the classic `fibs = 1 : 1 : zipWith (+)
+fibs (tail fibs)` trick works:
 
 ```haskell
 ghci> let fibs = 1 : 1 : zipWith (+) fibs (tail fibs)
@@ -252,14 +221,14 @@ itself:
 ::::: {#knot-fibs .knot-figure .knot-fibs}
 :::::
 
-So, this is a clear pattern for us to follow: we can refer to the previously
+This is a clear pattern for us to follow: we can refer to the previously
 generated elements as we generate new ones and use our previously computed
 values by using `zip` against self-lagged versions.
 
 ### Circling the Solution
 
-So our case here is perfect for knot-tying while unfolding the list, generating
-new items by zipping with yourself:
+In the same way, our case here is a good candidate knot-tying while unfolding
+the list, generating new items by zipping with yourself:
 
 ```haskell
 !!!misc/advent-knot.hs "goodPrefixKnot ::" "match ::"
@@ -267,14 +236,14 @@ new items by zipping with yourself:
 
 ::::: {#knot-backfill .knot-figure .knot-backfill}
 In [this example](?input=?g?rgy?g?rgb&period=3#knot-backfill){.loadknot},
-follow the `y` from index 5 to index 8. `zipWith match` checks it against the
+follow the `y` from index 5 to index 8. `zipWith match` will pit it against the
 `b` at index 11.
 :::::
 
 Try the [`b?bgb?br` example](?input=b?bgb?br&period=2#knot-backfill){.loadknot}
 from above, or [`r?g????????b` at period
 3](?input=r?g????????b&period=3#knot-backfill){.loadknot} to watch a single `g`
-get carried forward twice before it finally collides with the `b`!
+jump forward twice before it finally collides with the `b`!
 
 We can actually simplify this a little more...if you play around with the
 runner above, you can see that `pick` has enough information to declare the
@@ -293,9 +262,9 @@ In [the default example](?input=?g?rgy?g?rgb&period=3#knot-fused){.loadknot},
 at index 11, the `b` and the `y` together produce a `!` in `res`.
 
 ~~~
-input       ?g?rgy?g?rgb
-res         ?g?rgyrgyrg!
-res shifted    ?g?rgyrgyrg!
+input       ?g?|rgy?g?rgb
+res         ?g?|rgyrgyrg!
+res shifted    |?g?rgyrgyrg!
 ~~~
 :::::
 
@@ -306,12 +275,42 @@ passes), and other interesting examples...try to break it!
 Is there a take-away? If you want to generate something that refers to earlier
 versions of itself, reach for `zipWith` and some `drop`/`tails` delay!
 
-As always, have a great holiday season and merry Christmas. If you do try to
-work through Advent of Code this year, let me know on [twitter][] (I'm
+Anyway, as always, have a great holiday season and merry Christmas. If you do
+try to work through Advent of Code this year, let me know on [twitter][] (I'm
 *@mstk*) and join us at the libera chat `#adventofcode` channel. I will be
 posting my 12-day summary and reflections soon to this blog too once I clean
-them all up.
+them all up. You can also check out my [solutions repo for all years I've
+participated in][sols].
 
 [twitter]: https://twitter.com/mstk "Twitter"
+[sols]: https://github.com/mstksg/advent-of-code
+
+If you like these interactive explorers, you might also enjoy my [Game of Life
+Advent of Code][gol] post!
+
+[gol]: https://blog.jle.im/entry/degenerate-hyper-dimensional-game-of-life.html
 
 Until next time, happy Haskelling!
+
+<!--
+Writing tools (all figures share a synced Example/Input/Period store):
+
+  Figures (Pandoc fenced divs):
+    ::::: {#some-id .knot-figure}                  Fused mode (5-line pick, '!' conflict)
+    ::::: {#some-id .knot-figure .knot-compare}    Shifted-input comparison mode
+    ::::: {#some-id .knot-figure .knot-backfill}   Backfill-only mode (2-line pick)
+    ::::: {#some-id .knot-figure .knot-tiler}      Brute-force findTilerWild enumerator
+    ::::: {#some-id .knot-figure .knot-fibs}       Fibonacci knot-tying animation
+
+  Prose links that load an input/period into all figures:
+    [`ab??????` at period 1](?input=ab??????&period=1){.loadknot}
+    (Add #some-id if you also want a hash; URL ?input=...&period=... works on page load too.)
+
+  Anchor links to figures:
+    [the fused diagram](#knot-fused)
+
+  Notes:
+    - Valid input: 1-128 chars of [a-zA-Z0-9?], period 1..length(input).
+    - Color tones in CSS: ?, !, r, g, y, b (other letters/digits render neutral).
+-->
+
