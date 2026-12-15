@@ -19,7 +19,7 @@ export const mountFigures = (api) => () => {
         root.classList.contains(cls),
       );
       const build = kind ? specBuilders[kind] : figureSpec;
-      mountDiagram(root, index, api, build(root, index, api));
+      mountDiagram(root, index, api, build(root, api));
     });
     api.onReady();
   };
@@ -40,6 +40,13 @@ function mountDiagram(root, id, api, spec) {
     ["1", "1×"],
     ["2", "2×"],
   ];
+
+  // The figure's authored content (prose + .loadknot links) becomes its
+  // caption. Move the nodes rather than re-serializing, so link handlers that
+  // were already bound stay attached.
+  const caption = document.createElement("div");
+  caption.className = "knot-caption";
+  caption.append(...root.childNodes);
 
   root.innerHTML = `
     ${spec.fieldsHtml || ""}
@@ -80,6 +87,7 @@ function mountDiagram(root, id, api, spec) {
           : ""
       }
     </div>`;
+  if (caption.textContent.trim()) root.append(caption);
 
   const find = (selector) => root.querySelector(selector);
   const grid = find(".knot-grid");
@@ -393,16 +401,15 @@ function mountDiagram(root, id, api, spec) {
 }
 
 // Example / Input (/ Period) fields for figures synced through the shared store.
-function syncedFieldsHtml(api, id, help, withPeriod) {
+function syncedFieldsHtml(api, withPeriod) {
   return `
       <div class="knot-fields">
         <label>Example <select class="knot-example"><option value="">Custom</option>
           ${api.examples.map((ex, i) => `<option value="${i}">${ex.name}</option>`).join("")}
         </select></label>
         <label>Input <input class="knot-input" type="text" maxlength="${api.maxInputLength}" spellcheck="false"
-          autocomplete="off" autocapitalize="off" aria-describedby="knot-help-${id}"></label>
+          autocomplete="off" autocapitalize="off"></label>
         ${withPeriod ? '<label>Period <input class="knot-period" type="number" min="1" step="1" required></label>' : ""}
-        <small id="knot-help-${id}">${help}</small>
       </div>`;
 }
 
@@ -414,7 +421,7 @@ function onPresetPicked(api, preset, load) {
   });
 }
 
-function figureSpec(root, id, api) {
+function figureSpec(root, api) {
   const mode = root.classList.contains("knot-compare")
     ? "compare"
     : root.classList.contains("knot-backfill")
@@ -428,12 +435,7 @@ function figureSpec(root, id, api) {
   return {
     diagramHeight: compare ? 143 : 226,
     regionLabel: "Scrollable list diagram",
-    fieldsHtml: syncedFieldsHtml(
-      api,
-      id,
-      `Use 1–${api.maxInputLength} letters, digits or question marks.`,
-      true,
-    ),
+    fieldsHtml: syncedFieldsHtml(api, true),
     labels: compare
       ? [
           { name: "input", y: inputY },
@@ -448,7 +450,7 @@ function figureSpec(root, id, api) {
         ],
     keyHtml: compare
       ? ""
-      : '<div class="knot-key"><span>Same element of <code>res</code></span><span>Compatibility check</span><span>Unevaluated ·</span></div>',
+      : '<div class="knot-key"><span class="knot-key-share">Same element of <code>res</code></span><span class="knot-key-check">Compatibility check</span><span>Unevaluated ·</span></div>',
     clauses: compare ? [] : api.clausesFor(mode),
 
     buildScene(cursor, stepIdx, animating) {
@@ -509,8 +511,8 @@ function figureSpec(root, id, api) {
       return {
         width: (input.length + period) * pitch,
         ariaLabel: compare
-          ? `Input: ${input}. Same input shifted by ${period} columns.`
-          : `Input: ${input}. res: ${values.map((v) => (v === "·" ? "unevaluated" : v)).join(", ")}. The bottom row shows the same elements shifted by ${period} columns.`,
+          ? `Input: ${input}; same input, shifted ${period} columns`
+          : `Input: ${input}; res: ${values.map((v) => (v === "·" ? "unevaluated" : v)).join(", ")}; bottom row: same elements, shifted ${period} columns`,
         highlights: column >= 0 ? [{ col: column }] : [],
         shares,
         edges: view.edges.map((e) => ({
@@ -580,7 +582,7 @@ function figureSpec(root, id, api) {
   };
 }
 
-function tilerSpec(root, id, api) {
+function tilerSpec(_root, api) {
   let input = "";
   let syncedPeriod = 1;
   let result = { steps: [], found: false, truncated: false };
@@ -596,12 +598,7 @@ function tilerSpec(root, id, api) {
       ["4", "4×"],
     ],
     regionLabel: "Scrollable candidate diagram",
-    fieldsHtml: syncedFieldsHtml(
-      api,
-      id,
-      'Enumerates candidates from "roygbv" (up to 300 steps).',
-      false,
-    ),
+    fieldsHtml: syncedFieldsHtml(api, false),
     labels: [
       { name: "target", y: inputY },
       { name: "cycled", y: resultY },
@@ -671,10 +668,10 @@ function tilerSpec(root, id, api) {
       if (!step) return { activeRule: "", equation: "", status: "" };
       const mismatchIdx = step.matched ? -1 : step.checks.length - 1;
       const status = step.matched
-        ? `Match! "${step.candidate}" tiles "${input}".`
+        ? `Matched: "${step.candidate}"`
         : cursor === steps.length && result.truncated
-          ? `Mismatch at index ${mismatchIdx}. Stopped after ${steps.length} candidates.`
-          : `Mismatch at index ${mismatchIdx}: '${step.checks[mismatchIdx].tile}' ≠ '${step.checks[mismatchIdx].target}'.`;
+          ? `Mismatch at index ${mismatchIdx}; ${steps.length}-candidate limit`
+          : `Mismatch at index ${mismatchIdx}: '${step.checks[mismatchIdx].tile}' ≠ '${step.checks[mismatchIdx].target}'`;
       return {
         activeRule: "",
         equation: `candidate #${step.number} (length ${step.tileLength}): "${step.candidate}"`,
@@ -727,7 +724,7 @@ function tilerSpec(root, id, api) {
   };
 }
 
-function fibsSpec(_root, _id, api) {
+function fibsSpec(_root, api) {
   const count = 20;
   const fibPitch = 48;
   const trace = api.traceFibs(count);
@@ -740,12 +737,11 @@ function fibsSpec(_root, _id, api) {
     regionLabel: "Scrollable Fibonacci diagram",
     labels: [
       { name: "fibs", y: inputY },
-      { name: "fibs", y: inputY + 15, sub: true },
       { name: "fibs", y: resultY },
       { name: "tail", y: aliasY },
     ],
     keyHtml:
-      '<div class="knot-key"><span>Same element of <code>fibs</code></span><span></span><span>Unevaluated ·</span></div>',
+      '<div class="knot-key"><span class="knot-key-share">Same element of <code>fibs</code></span><span>Unevaluated ·</span></div>',
     clauses: api.fibsClauses,
 
     buildScene(cursor, stepIdx, animating) {
@@ -847,7 +843,7 @@ function fibsSpec(_root, _id, api) {
       return {
         activeRule: showReduction && step ? step.rule : "",
         equation: showReduction && step ? step.equation : "",
-        status: step ? step.status : "Ready to evaluate.",
+        status: step ? step.status : "Ready",
       };
     },
 

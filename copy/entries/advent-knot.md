@@ -124,10 +124,10 @@ findTilerWild str =
     match t r   = t == r  -- reference is fixed, must match
 ```
 
-This is still not great when get get to longer strings.
+This is still not great when we get to longer strings.
 
 ::::: {#knot-tiler .knot-figure .knot-tiler}
-Try [`rgb?g?`](?input=rgb?g?&period=3){.loadknot} to see `findTilerWild` hit `"rgb"` on candidate #64, or watch it stall on `?g?rgy?g?rgb`.
+Try [`rgb?g?`](?input=rgb?g?&period=3){.loadknot} to see `findTilerWild` hit `"rgb"` on candidate #65, or watch it stall on [`?g?rgy?g?rgb`](?input=?g?rgy?g?rgb&period=3){.loadknot}.
 :::::
 
 Note that ie if we are trying to hit `royg`, it is still going to try _all_ of
@@ -163,6 +163,11 @@ rgb|rgbr    <- original string
    |rgbrgbr <- lagged string dt=3
    |^^^^    <- success!
 ```
+
+You can step through [lag 1](?input=rgbrgbr&period=1#knot-shift){.loadknot},
+[lag 2](?input=rgbrgbr&period=2#knot-shift){.loadknot}, and [lag
+3](?input=rgbrgbr&period=3#knot-shift){.loadknot} in the comparison figure
+further down.
 
 So we can just iterate over every suffix and see if it equals the target
 string. We can use `inits xs` and `tails xs` to check each prefix and
@@ -212,21 +217,22 @@ goodPrefixWild prefix suffix = and $ zipWith match suffix res
     match a b   = a == b  -- both fixed, must match
 ```
 
-However...this cannot work. Do you see why? Try loading `b?bgb?br` at prefix 2
-there and see:
+However...this cannot work. Do you see why? Try loading [`b?bgb?br` at period
+2](?input=b?bgb?br&period=2#knot-shift){.loadknot} there and see:
 
 ::::: {#knot-shift .knot-figure .knot-compare}
-At period 3, every pair passes the wildcard check. The last pair is the
-`b` at index 11 and the `?` at index 8.
+In [the default example](?input=?g?rgy?g?rgb&period=3#knot-shift){.loadknot}
+at period 3, every pair passes the wildcard check. The last pair is the `b` at
+index 11 and the `?` at index 8.
 :::::
 
 ```haskell
-b?|bgb?bgbr
-   b?bgb?bgbr
+b?|bgb?br
+   b?bgb?br
    ^^^^^?
 ```
 
-The new method s too lenient: it cannot know that `r` and `?` is incompatible
+The new method is too lenient: it cannot know that `r` and `?` is incompatible
 with `?` and `g` in its previous cycle.
 
 Tying the Knot
@@ -247,6 +253,9 @@ letter from two characters back (lag dt=2)
 
 This interplay is a little interesting...as we unfold, we fill in, and as we
 see future `?`s, we fill in based on the values we filled in recently....
+Load [`r?g????????b` at period 3](?input=r?g????????b&period=3#knot-backfill){.loadknot}
+into the backfill figure below to watch a single `g` get carried forward three
+times before it finally collides with the `b`.
 
 This is how the `fibs = 1 : 1 : zipWith (+) fibs (tail fibs)` trick works:
 
@@ -260,7 +269,6 @@ We can visualize this by imagining the zip of fibs against two aliases of
 itself:
 
 ::::: {#knot-fibs .knot-figure .knot-fibs}
-`fibs = 1 : 1 : zipWith (+) fibs (tail fibs)`: each new element reads one step back (`tail fibs`) and two steps back (`fibs`).
 :::::
 
 So, this is a clear pattern for us to follow: we can refer to the previously
@@ -279,20 +287,22 @@ goodPrefixKnot prefix suffix = and $ zipWith match suffix res
     -- zip the pick with the lagged self
     res = prefix ++ zipWith pick suffix res
     pick '?' p = p  -- use the lagged picked version
-    pick r   _ = r .-- otherwise keep as-is
+    pick r   _ = r  -- otherwise keep as-is
 
-match :: Char -> Char -> Char
+match :: Char -> Char -> Bool
 match '?' _ = True    -- either side is a wildcard
 match _ '?' = True
 match a b   = a == b  -- both fixed, must match
 ```
 
 ::::: {#knot-backfill .knot-figure .knot-backfill}
-Follow the `y` from index 5 to index 8. The second `zipWith` checks it
-against the `b` at index 11.
+In [the default example](?input=?g?rgy?g?rgb&period=3#knot-backfill){.loadknot},
+follow the `y` from index 5 to index 8. The second `zipWith` checks it against
+the `b` at index 11.
 :::::
 
-Try the `b?bgb?br` example above!
+Try the [`b?bgb?br` example](?input=b?bgb?br&period=2#knot-backfill){.loadknot}
+from above!
 
 We can actually simplify this a little more...if you play around with the
 runner above, you can see that `pick` has enough information to declare the
@@ -316,7 +326,8 @@ Because of short-circuiting, this still quits as soon as we find the first
 conflict.
 
 ::::: {#knot-fused .knot-figure}
-At index 11, the `b` and the `y` together produce a `!` in `res`.
+In [the default example](?input=?g?rgy?g?rgb&period=3#knot-fused){.loadknot},
+at index 11, the `b` and the `y` together produce a `!` in `res`.
 
 ~~~
 input       ?g?rgy?g?rgb
@@ -325,7 +336,9 @@ res shifted    ?g?rgyrgyrg!
 ~~~
 :::::
 
-Try something like `ab??????` and other interesting examples...try to break it!
+Try something like [`ab??????`](?input=ab??????&period=1#knot-fused){.loadknot},
+or [`?g?rgy?g?rgy`](?input=?g?rgy?g?rgy&period=3#knot-fused){.loadknot} (which
+passes), and other interesting examples...try to break it!
 
 Is there a take-away? If you want to generate something that refers to earlier
 versions of itself, reach for `zipWith` and some `drop`/`tails` delay!

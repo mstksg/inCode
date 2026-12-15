@@ -32,10 +32,10 @@ fibsClauses =
   ]
 
 traceFibs :: Int -> Array FibStep
-traceFibs count = go (Array.take count [ seed 0 "seed1" "First", seed 1 "seed2" "Second" ])
+traceFibs count = go (Array.take count [ seed 0 "seed1", seed 1 "seed2" ])
   where
-  seed :: Int -> String -> String -> FibStep
-  seed index rule ordinal =
+  seed :: Int -> String -> FibStep
+  seed index rule =
     { index
     , value: 1
     , left: 0
@@ -43,7 +43,7 @@ traceFibs count = go (Array.take count [ seed 0 "seed1" "First", seed 1 "seed2" 
     , isSeed: true
     , rule
     , equation: "fibs[" <> show index <> "] = 1"
-    , status: "Index " <> show index <> ". " <> ordinal <> " seed value."
+    , status: "Index " <> show index <> ": Seed"
     }
 
   go :: Array FibStep -> Array FibStep
@@ -64,6 +64,6 @@ traceFibs count = go (Array.take count [ seed 0 "seed1" "First", seed 1 "seed2" 
               , isSeed: false
               , rule: "zip"
               , equation: show l.value <> " + " <> show r.value <> " = " <> show value
-              , status: "Index " <> show index <> ". Adds fibs[" <> show (index - 2) <> "] and fibs[" <> show (index - 1) <> "]."
+              , status: "Index " <> show index <> ": fibs[" <> show (index - 2) <> "] + fibs[" <> show (index - 1) <> "]"
               }
         _, _ -> history

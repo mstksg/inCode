@@ -207,15 +207,12 @@
   .knot-fields {
     margin: 0 0 0.85rem;
   }
-  .knot-fields small {
-    flex-basis: 100%;
-  }
   .knot-key {
     color: var(--muted);
     font-size: 0.75rem;
   }
-  .knot-key span:first-child::before,
-  .knot-key span:nth-child(2)::before {
+  .knot-key-share::before,
+  .knot-key-check::before {
     content: "";
     display: inline-block;
     vertical-align: middle;
@@ -223,7 +220,7 @@
     margin-right: 0.3rem;
     border-top: 2px solid var(--purple);
   }
-  .knot-key span:nth-child(2)::before {
+  .knot-key-check::before {
     border-top: 2px dashed var(--muted);
   }
 
@@ -285,6 +282,17 @@
   }
   .knot-description {
     margin-top: 0.75rem;
+  }
+  .knot-caption {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.9em;
+    > :first-child {
+      margin-top: 0;
+    }
+    > :last-child {
+      margin-bottom: 0;
+    }
   }
   .knot-reduction,
   .knot-key code,

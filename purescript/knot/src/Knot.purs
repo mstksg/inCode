@@ -253,7 +253,7 @@ clauses =
   [ { rule: "backfill", line: "pick '?' p = p -- backfill please" }
   , { rule: "", line: "pick r p" }
   , { rule: "consistent", line: "  | r == p = r -- consistent" }
-  , { rule: "unconstrained", line: "  | p == '?' = r -- nothing to conflic with" }
+  , { rule: "unconstrained", line: "  | p == '?' = r -- nothing to conflict with" }
   , { rule: "conflict", line: "  | otherwise = '!' -- conflict" }
   ]
 
@@ -336,8 +336,8 @@ validate input periodStr = do
 
 validationError :: ValidationError -> String
 validationError = case _ of
-  InvalidInput -> "Enter 1–" <> show maxInputLength <> " letters, digits or question marks."
-  InvalidPeriod len -> "Choose a period from 1 to " <> show len <> "."
+  InvalidInput -> "Enter 1–" <> show maxInputLength <> " letters, digits or question marks"
+  InvalidPeriod len -> "Choose a period from 1 to " <> show len
 
 -- The UI reserves '?' for unknowns and '!' for a failed comparison.
 trace :: String -> String -> Int -> Array Reduction
@@ -419,25 +419,21 @@ ruleHighlight mode step = case step.kind of
 
 statusMessage :: Mode -> Int -> Int -> Maybe Step -> String
 statusMessage mode traceLength cursor = case _ of
-  Nothing -> "Ready to evaluate."
+  Nothing -> "Ready"
   Just step ->
-    "Index " <> show step.index <> ". " <> body step.kind
+    "Index " <> show step.index <> ": " <> body step.kind
   where
   body = case _ of
     PrefixStep -> case mode of
-      Compare -> "No earlier character to compare."
-      _ -> "Taken from the prefix."
+      Compare -> "Nothing to compare"
+      _ -> "Prefix"
     FeedbackStep s
-      | s.outcome == ConflictOutcome -> case mode of
-          Fused -> "Conflict. notElem stops here."
-          _ -> "Conflict. The compatibility check stops here."
-      | cursor == traceLength -> case mode of
-          Compare -> "Every adjacent comparison passed."
-          _ -> "Compatible. Reached the end of the input."
+      | s.outcome == ConflictOutcome -> "Conflict, short-circuit"
+      | cursor == traceLength -> "All passed"
       | otherwise -> case s.outcome of
           BackfillOutcome -> case mode of
-            Compare -> "Wildcard in the input."
-            _ -> "Backfilled from res."
-          ConsistentOutcome -> "The characters agree."
-          UnconstrainedOutcome -> "The earlier character is unknown."
+            Compare -> "Wildcard"
+            _ -> "Backfilled"
+          ConsistentOutcome -> "Matched"
+          UnconstrainedOutcome -> "Nothing to conflict with"
           ConflictOutcome -> ""
