@@ -32,8 +32,8 @@ Writing tools (all figures share a synced Example/Input/Period store):
     - Color tones in CSS: ?, !, r, g, y, b (other letters/digits render neutral).
 -->
 
-It is once again *[Advent of Code][aoc2026]* season! And the 2026 year just
-wrapped up.
+*[Advent of Code][aoc2026]* 2026 just wrapped up! Did you all have fun
+this year?
 
 [aoc2026]: https://adventofcode.com/2026
 
@@ -88,7 +88,7 @@ one of those tiles the original string.
 This is short-circuiting and lazy: each candidate can be ruled out as soon as
 its first mismatch hits, and we move on immediately.
 
-For an extra complication, in the problem, there are wildcard tiles that can be
+For an extra complication, in the problem, there are wildcard characters that can be
 filled by anything: ie `rgb?g?`, can be tiled with `rgb`, because if we repeat
 it:
 
@@ -104,17 +104,19 @@ So we have to modify our equality predicate a bit:
 !!!misc/advent-knot.hs "findTilerWild ::"
 ```
 
-Yeah, this is....not that great when we have larger strings. Try to play around
-with the performance on strings of different lengths, like
-[`rgb?g?`](?input=rgb?g?&period=3){.loadknot} for the easy case, or
-[`?g?rgy?g?rgb`](?input=?g?rgy?g?rgb&period=3){.loadknot} for a hard one.
+Yeah, this is....not that great when we have larger strings. Try to play
+around with the performance on strings of different lengths, like
+[`rgb?g?`](?input=rgb?g?&period=3#knot-tiler){.loadknot} for the easy
+case, or
+[`?g?rgy?g?rgb`](?input=?g?rgy?g?rgb&period=3#knot-tiler){.loadknot} for
+a hard one (see how long it has to search for?).
 
 ::::: {#knot-tiler .knot-figure .knot-tiler}
-Try [`rgb?g?`](?input=rgb?g?&period=3){.loadknot} to see `findTilerWild` hit `"rgb"` on candidate #65, or watch it stall on [`?g?rgy?g?rgb`](?input=?g?rgy?g?rgb&period=3){.loadknot}.
 :::::
 
-Note that ie if we are trying to hit `royg`, it is still going to try _all_ of
-the `rrXX`, `ryXX`, `rgXX`, etc.; our comparison process short-circuits within
+Note that ie if we are trying to hit `royg`, it is still going to try _all_ 36
+of the `rrXX` candidates, even though none of them start with `ro`; our
+comparison process short-circuits within
 each trial, but the candidate tree search does not prune.
 
 This solution incidentally _does_ work for Part 1 of the challenge with only
@@ -140,25 +142,25 @@ gives you an equal string, then the string repeats with period `3`.
 
 For example, for `rgbrgbr`, we can try lags of 1, 2, 3...
 
-```haskell
+```
 try suffix after dropping 1
 r|gbrgbr    <- original string
- |rgbrgbr   <- lagged string dt=1
- |^xxxxx    <- fail
+ |rgbrgbr   <- lagged string, lag 1
+ |xxxxxx    <- fail
 
 try suffix after dropping 2
 rg|brgbr    <- original string
-  |rgbrgbr  <- lagged string dt=2
-  |^xxxx    <- fail
+  |rgbrgbr  <- lagged string, lag 2
+  |xxxxx    <- fail
 
 try suffix after dropping 3
 rgb|rgbr    <- original string
-   |rgbrgbr <- lagged string dt=3
+   |rgbrgbr <- lagged string, lag 3
    |^^^^    <- success!
 ```
 
 So we can just iterate over every *suffix* and see if it equals the target
-string. We can use `inits xs` and `tails xs` to check each prefix and
+string up until its end. We can use `inits xs` and `tails xs` to check each prefix and
 suffix in order:
 
 ```haskell
@@ -167,8 +169,8 @@ ghci> splits "rgbrg"
 [("","rgbrg"),("r","gbrg"),("rg","brg"),("rgb","br"),("rgbr","r"),("rgbrg","")]
 ```
 
-So, we'll just search over each split until the first time lagged `tails xs` is
-a prefix of the original string.
+So, we'll just search over each split until the first time lagged `tails xs`
+equals the original string up until its end.
 
 ```haskell
 !!!misc/advent-knot.hs "findPrefix ::" "goodPrefix ::"
@@ -182,8 +184,8 @@ We can expand this to our wildcard version...
 
 ::::: {#knot-shift .knot-figure .knot-compare}
 In [the default example](?input=?g?rgy?g?rgb&period=3#knot-shift){.loadknot}
-at period 3, every pair passes the wildcard check. The last pair is the `b` at
-index 11 and the `?` at index 8.
+at period 3, the last pair compared is the `b` at index 11 and the `?` at
+index 8.
 :::::
 
 You can step through [lag 1](?input=rgbrgbr&period=1#knot-shift){.loadknot},
@@ -199,21 +201,22 @@ Wow! This is clean. But, it's incorrect. Do you see why? Try loading
 [`b?bgb?br` at period 2](?input=b?bgb?br&period=2#knot-shift){.loadknot} there
 and see:
 
-```haskell
+```
 b?|bgb?br
    b?bgb?br
    ^^^^^?       <- false positive
 ```
 
-The new method is too lenient: it cannot know that `r` and `?` is incompatible
-with `?` and `g` in its previous cycle.
+The new method is too lenient: the `?` at index 5 is constrained to be a `g`
+(to match index 3), so the `r` at index 7 should trigger a failure. But the
+check can only ever compare `r` vs `?`, not the `g` we know it to be.
 
 Some other counter-examples where this gives a false positive for being too
 lenient are [`r?g` at period 1](?input=r?g&period=1#knot-shift){.loadknot},
 where the `?` gets compared against the `r` on one side and the `g` on the
 other, so the `r` and `g` themselves are never compared together. Also check
 out [`rgb?g?g` at period 3](?input=rgb?g?g&period=3#knot-shift){.loadknot},
-where adding an extra `g` to a true negative turns things into a false
+where adding an extra `g` to a true positive turns things into a false
 positive. Yikes.
 
 Tying the Knot
@@ -223,14 +226,14 @@ What we really want to do is to "fill in" the `?`s with what they were filled
 in the last time they were encountered. Here, `G` will represent the filled in
 versions.
 
-```haskell
+```
 b?|bgbGbr
    b?bgbGbr
    ^^^^^x
 ```
 
 After seeing `g`/`?`, the next time we hit a `?`, we can fill it in with the
-letter from two characters back (lag dt=2)
+letter from two characters back (lag 2)
 
 This interplay is a little interesting...as we unfold, we fill in, and as we
 see future `?`s, we fill in based on the values we filled in recently.
@@ -264,16 +267,14 @@ new items by zipping with yourself:
 
 ::::: {#knot-backfill .knot-figure .knot-backfill}
 In [this example](?input=?g?rgy?g?rgb&period=3#knot-backfill){.loadknot},
-follow the `y` from index 5 to index 8. The second `zipWith` checks it against
-the `b` at index 11.
+follow the `y` from index 5 to index 8. `zipWith match` checks it against the
+`b` at index 11.
 :::::
 
 Try the [`b?bgb?br` example](?input=b?bgb?br&period=2#knot-backfill){.loadknot}
-from above!
-
-Try also [`r?g????????b` at period
+from above, or [`r?g????????b` at period
 3](?input=r?g????????b&period=3#knot-backfill){.loadknot} to watch a single `g`
-get carried forward three times before it finally collides with the `b`.
+get carried forward twice before it finally collides with the `b`!
 
 We can actually simplify this a little more...if you play around with the
 runner above, you can see that `pick` has enough information to declare the

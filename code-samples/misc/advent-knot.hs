@@ -37,7 +37,7 @@ findPrefix str =
     $ zip (inits str) (tails str)
 
 goodPrefix :: String -> String -> Bool
-goodPrefix prefix suffix = suffix `isPrefixOf` res
+goodPrefix prefix suffix = and $ zipWith (==) suffix res
   where
     res = prefix ++ suffix  -- the original string
 
