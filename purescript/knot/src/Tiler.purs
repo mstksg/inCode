@@ -1,8 +1,9 @@
 module Tiler
   ( TileCell
-  , CandidateStep
-  , TilerResult
-  , traceTiler
+  , CandidateCheck
+  , alphabet
+  , firstMatch
+  , checkCandidate
   ) where
 
 import Prelude
@@ -10,6 +11,7 @@ import Prelude
 import Data.Array as Array
 import Data.Maybe (Maybe(..))
 import Data.String.CodeUnits as String
+import Data.Traversable (traverse)
 
 type TileCell =
   { target :: String
@@ -17,83 +19,59 @@ type TileCell =
   , matched :: Boolean
   }
 
-type CandidateStep =
-  { number :: Int
-  , candidate :: String
-  , tileLength :: Int
-  , checks :: Array TileCell
+type CandidateCheck =
+  { checks :: Array TileCell
   , matched :: Boolean
   }
 
-type TilerResult =
-  { steps :: Array CandidateStep
-  , found :: Boolean
-  , truncated :: Boolean
-  }
+-- | The letters `allCandidates` enumerates, in order.
+alphabet :: String
+alphabet = "roygbv"
 
-alphabet :: Array String
-alphabet = [ "r", "o", "y", "g", "b", "v" ]
+-- | The candidate `findTilerWild` stops at, without enumerating: the shortest
+-- | compatible tile length, with every slot the target leaves unconstrained
+-- | filled by the alphabet's first letter. Nothing if no candidate matches.
+firstMatch :: String -> Maybe String
+firstMatch targetStr =
+  if n == 0 then Nothing
+  else Array.findMap tileOfLength (Array.range 1 n)
+  where
+  target = String.toCharArray targetStr
+  n = Array.length target
+  letters = String.toCharArray alphabet
 
-maxCandidates :: Int
-maxCandidates = 300
+  tileOfLength len = String.fromCharArray <$> traverse (slot len) (Array.range 0 (len - 1))
 
-traceTiler :: String -> TilerResult
-traceTiler targetStr =
-  go 1 1 [ "" ] []
+  slot len r = case Array.nub (Array.filter (_ /= '?') (residue len r)) of
+    [] -> Array.head letters
+    [ c ] -> if Array.elem c letters then Just c else Nothing
+    _ -> Nothing
+
+  residue len r =
+    Array.mapMaybe (\k -> Array.index target (r + k * len))
+      (Array.range 0 ((n - 1 - r) / len))
+
+-- | Compare a candidate's cycle against the target, stopping at the first
+-- | mismatch like `and $ zipWith match (cycle tile) str`.
+checkCandidate :: String -> String -> CandidateCheck
+checkCandidate targetStr cand = { checks, matched }
   where
   target = map String.singleton (String.toCharArray targetStr)
   targetLen = Array.length target
+  candChars = map String.singleton (String.toCharArray cand)
+  tileLen = Array.length candChars
 
-  go :: Int -> Int -> Array String -> Array CandidateStep -> TilerResult
-  go tileLen count prevLayer acc
-    | targetLen == 0 = { steps: acc, found: false, truncated: false }
-    | tileLen > targetLen = { steps: acc, found: false, truncated: false }
-    | otherwise =
-        let
-          layer = do
-            prefix <- prevLayer
-            ch <- alphabet
-            pure (prefix <> ch)
-        in
-          runLayer tileLen count layer layer acc
+  checks = checkAt 0 []
 
-  runLayer :: Int -> Int -> Array String -> Array String -> Array CandidateStep -> TilerResult
-  runLayer tileLen count fullLayer remaining acc = case Array.uncons remaining of
-    Nothing -> go (tileLen + 1) count fullLayer acc
-    Just { head: cand, tail }
-      | count > maxCandidates -> { steps: acc, found: false, truncated: true }
-      | otherwise ->
-          let
-            step = checkCandidate count tileLen cand
-            nextAcc = Array.snoc acc step
-          in
-            if step.matched then
-              { steps: nextAcc, found: true, truncated: false }
-            else
-              runLayer tileLen (count + 1) fullLayer tail nextAcc
+  matched = Array.length checks == targetLen && Array.all _.matched checks
 
-  checkCandidate :: Int -> Int -> String -> CandidateStep
-  checkCandidate number tileLen cand =
-    { number
-    , candidate: cand
-    , tileLength: tileLen
-    , checks
-    , matched
-    }
-    where
-    candChars = map String.singleton (String.toCharArray cand)
-
-    checks = checkAt 0 []
-
-    matched = Array.length checks == targetLen && Array.all _.matched checks
-
-    checkAt idx out = case Array.index target idx of
+  checkAt idx out = case Array.index target idx of
+    Nothing -> out
+    Just t -> case Array.index candChars (idx `mod` tileLen) of
       Nothing -> out
-      Just t -> case Array.index candChars (idx `mod` tileLen) of
-        Nothing -> out
-        Just c ->
-          let
-            ok = t == "?" || t == c
-            next = Array.snoc out { target: t, tile: c, matched: ok }
-          in
-            if ok then checkAt (idx + 1) next else next
+      Just c ->
+        let
+          ok = t == "?" || t == c
+          next = Array.snoc out { target: t, tile: c, matched: ok }
+        in
+          if ok then checkAt (idx + 1) next else next

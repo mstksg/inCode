@@ -34,7 +34,19 @@ function mountDiagram(root, id, api, spec) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const colPitch = spec.pitch || pitch;
   const colX = (col) => colPitch * col + colPitch / 2;
+  // Cursors are Numbers, or BigInts for specs whose timelines outgrow them.
   const minCursor = spec.minCursor || 0;
+  const offset = (c, d) => (typeof c === "bigint" ? c + BigInt(d) : c + d);
+  const clamp = (c, lo, hi) => {
+    const capped = c > hi ? hi : c;
+    return capped < lo ? lo : capped;
+  };
+  const format = spec.formatCursor || String;
+  const linearScale = (extent) => ({
+    max: extent,
+    toPosition: (c) => c,
+    fromPosition: (p) => p,
+  });
   const speeds = spec.speeds || [
     ["0.5", "½×"],
     ["1", "1×"],
@@ -72,7 +84,10 @@ function mountDiagram(root, id, api, spec) {
       </select></label>
       <div class="knot-timeline">
         <button type="button" data-action="previous" aria-label="Previous step" title="Previous step">←</button>
-        <input type="range" min="${minCursor}" aria-label="Evaluation step">
+        <div class="knot-track">
+          <input type="range" aria-label="Evaluation step">
+          <button type="button" class="knot-end" data-action="end" hidden aria-label="${spec.endLabel || "Last step"}" title="${spec.endLabel || "Last step"}"></button>
+        </div>
         <button type="button" data-action="next" aria-label="Next step" title="Next step">→</button>
         <output></output>
       </div>
@@ -93,13 +108,18 @@ function mountDiagram(root, id, api, spec) {
   const grid = find(".knot-grid");
   const scroller = find(".knot-scroll");
   const timeline = find(".knot-timeline input");
+  const track = find(".knot-track");
   const counter = find(".knot-timeline output");
   const status = find(".knot-status");
   const equation = find(".knot-reduction");
   const button = (action) => find(`[data-action="${action}"]`);
   const ruleLines = root.querySelectorAll("[data-rule]");
 
+  // `total` is the last step evaluation reaches; `extent` is how far the
+  // timeline runs. Steps past `total` show on the timeline but are unreachable.
   let total = 0;
+  let extent = 0;
+  let scale = linearScale(0);
   let cursor = minCursor;
   let playing = false;
   let frame = null;
@@ -184,11 +204,25 @@ function mountDiagram(root, id, api, spec) {
 
   function update(stepIdx, showReduction = true) {
     const view = spec.statusView(cursor, stepIdx, showReduction);
-    timeline.min = total ? minCursor : 0;
-    timeline.max = total;
-    timeline.value = total ? cursor : 0;
-    timeline.setAttribute("aria-valuetext", `Step ${cursor} of ${total}`);
-    counter.value = `${total ? cursor : 0} / ${total}`;
+    const lo = total ? scale.toPosition(minCursor) : 0;
+    const hi = total ? scale.max : 0;
+    timeline.min = lo;
+    timeline.max = hi;
+    timeline.value = total ? scale.toPosition(cursor) : 0;
+    timeline.setAttribute(
+      "aria-valuetext",
+      `Step ${format(cursor)} of ${format(total)}`,
+    );
+    counter.value = `${total ? format(cursor) : 0} / ${format(total)}`;
+    // Reserve the widest reading so the track doesn't shift during playback.
+    counter.style.minWidth = `${2 * format(total).length + 3}ch`;
+    const unreached = Boolean(total) && extent > total && hi > lo;
+    button("end").hidden = !unreached;
+    track.classList.toggle("unreached", unreached);
+    if (unreached) {
+      const end = (scale.toPosition(total) - lo) / (hi - lo);
+      track.style.setProperty("--end", String(end));
+    }
     button("play").textContent = playing ? "Pause" : "Play";
     button("previous").disabled =
       !valid || (cursor <= minCursor && pending < 0);
@@ -220,7 +254,7 @@ function mountDiagram(root, id, api, spec) {
   }
 
   function render(follow = false) {
-    const stepIdx = cursor - 1;
+    const stepIdx = offset(cursor, -1);
     grid.classList.remove("tracing-feedback");
     draw(stepIdx, false);
     update(stepIdx);
@@ -238,14 +272,14 @@ function mountDiagram(root, id, api, spec) {
 
   function seek(next) {
     stopMotion();
-    cursor = Math.max(minCursor, Math.min(next, total));
+    cursor = clamp(next, minCursor, total);
     render(true);
     if (cursor <= minCursor) scroller.scrollLeft = 0;
   }
 
   function animateStep(direction = 1) {
     if (spec.instantPlayback) {
-      cursor += direction;
+      cursor = offset(cursor, direction);
       render(true);
       if (playing && cursor < total) {
         const speed = Number(find(".knot-speed select").value);
@@ -255,7 +289,7 @@ function mountDiagram(root, id, api, spec) {
         );
       } else {
         stopMotion();
-        update(cursor - 1);
+        update(offset(cursor, -1));
       }
       return;
     }
@@ -335,7 +369,7 @@ function mountDiagram(root, id, api, spec) {
 
   function stepBy(direction) {
     seek(cursor);
-    const target = cursor + direction;
+    const target = offset(cursor, direction);
     if (target < minCursor || target > total) return;
     if (motion.matches || spec.instantPlayback) seek(target);
     else animateStep(direction);
@@ -354,7 +388,10 @@ function mountDiagram(root, id, api, spec) {
   button("previous").addEventListener("click", () => stepBy(-1));
   button("next").addEventListener("click", () => stepBy(1));
   button("reset").addEventListener("click", () => seek(minCursor));
-  timeline.addEventListener("input", () => seek(Number(timeline.value)));
+  button("end").addEventListener("click", () => seek(total));
+  timeline.addEventListener("input", () =>
+    seek(scale.fromPosition(Number(timeline.value))),
+  );
   scroller.addEventListener("keydown", (event) => {
     const actions = {
       ArrowLeft: () => stepBy(-1),
@@ -378,8 +415,12 @@ function mountDiagram(root, id, api, spec) {
 
   const ctx = {
     find,
-    setTotal(nextTotal) {
+    setTotal(nextTotal, nextExtent = nextTotal) {
       total = nextTotal;
+      extent = nextExtent;
+      scale = spec.timelineScale
+        ? spec.timelineScale(extent)
+        : linearScale(extent);
     },
     setValid(isValid, errorMsg) {
       valid = isValid;
@@ -582,32 +623,123 @@ function figureSpec(root, api) {
   };
 }
 
+// allCandidates order: every length-1 string, then length 2, ..., each layer
+// in replicateM order. Ranks are 1-based BigInts, since a 128-letter input
+// has about 6^128 candidates. (No BigInt literals: the site's JS minifier
+// can't parse them.)
+const zero = BigInt(0);
+const one = BigInt(1);
+
+function candidateCount(alphabet, maxLength) {
+  const base = BigInt(alphabet.length);
+  let layer = one;
+  let count = zero;
+  for (let k = 0; k < maxLength; k++) {
+    layer *= base;
+    count += layer;
+  }
+  return count;
+}
+
+function candidateRank(alphabet, tile) {
+  let offset = zero;
+  for (const ch of tile) {
+    offset = offset * BigInt(alphabet.length) + BigInt(alphabet.indexOf(ch));
+  }
+  return candidateCount(alphabet, tile.length - 1) + offset + one;
+}
+
+function candidateAt(alphabet, rank) {
+  const base = BigInt(alphabet.length);
+  let rest = rank - one;
+  let layer = base;
+  let length = 1;
+  while (rest >= layer) {
+    rest -= layer;
+    layer *= base;
+    length += 1;
+  }
+  let out = "";
+  for (let i = 0; i < length; i++) {
+    out = alphabet[Number(rest % base)] + out;
+    rest /= base;
+  }
+  return out;
+}
+
+const superscripts = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+
+function formatCount(n) {
+  const digits = String(n);
+  if (digits.length <= 12) return Number(digits).toLocaleString("en-US");
+  const exponent = Array.from(
+    String(digits.length - 1),
+    (d) => superscripts[d],
+  ).join("");
+  return `${digits[0]}.${digits.slice(1, 3)}×10${exponent}`;
+}
+
 function tilerSpec(_root, api) {
+  const alphabet = api.tilerAlphabet;
   let input = "";
   let syncedPeriod = 1;
-  let result = { steps: [], found: false, truncated: false };
+  let found = false;
+  let last = zero;
+  let cached = { rank: zero, step: null };
+
+  function stepAt(rank) {
+    if (cached.rank !== rank) {
+      const candidate = candidateAt(alphabet, rank);
+      cached = {
+        rank,
+        step: { candidate, ...api.checkCandidate(input, candidate) },
+      };
+    }
+    return cached.step;
+  }
 
   return {
     diagramHeight: 226,
-    minCursor: 1,
+    minCursor: one,
     instantPlayback: true,
     speeds: [
       ["0.5", "½×"],
       ["1", "1×"],
-      ["2", "2×"],
       ["4", "4×"],
+      ["16", "16×"],
+      ["64", "64×"],
     ],
     regionLabel: "Scrollable candidate diagram",
+    endLabel: "Jump to match",
     fieldsHtml: syncedFieldsHtml(api, false),
     labels: [
       { name: "target", y: inputY },
       { name: "cycled", y: resultY },
+      { name: "short-", y: resultY + 13, sub: true },
+      { name: "circuits", y: resultY + 24, sub: true },
       { name: "cand", y: aliasY },
     ],
+    formatCursor: formatCount,
+
+    // Logarithmic, snapped to whole candidates.
+    timelineScale(extent) {
+      const steps = 10000;
+      const span = Math.log(Number(extent));
+      return {
+        max: steps,
+        toPosition: (c) => Math.round((steps * Math.log(Number(c))) / span),
+        fromPosition(p) {
+          const rank = BigInt(Math.round(Math.exp((p / steps) * span)));
+          return rank < one ? one : rank > extent ? extent : rank;
+        },
+      };
+    },
 
     buildScene(cursor) {
-      const step = result.steps[cursor - 1];
-      if (!step) return { width: pitch, cells: [] };
+      if (!input || cursor < one || cursor > last) {
+        return { width: pitch, cells: [] };
+      }
+      const step = stepAt(cursor);
       const checks = step.checks;
       const mismatchIdx = step.matched ? -1 : checks.length - 1;
       const cells = [
@@ -663,18 +795,20 @@ function tilerSpec(_root, api) {
     },
 
     statusView(cursor) {
-      const steps = result.steps;
-      const step = steps[cursor - 1];
-      if (!step) return { activeRule: "", equation: "", status: "" };
-      const mismatchIdx = step.matched ? -1 : step.checks.length - 1;
+      if (!input || cursor < one || cursor > last) {
+        return { activeRule: "", equation: "", status: "" };
+      }
+      const step = stepAt(cursor);
+      const mismatchIdx = step.checks.length - 1;
+      const mismatch = step.checks[mismatchIdx];
       const status = step.matched
         ? `Matched: "${step.candidate}"`
-        : cursor === steps.length && result.truncated
-          ? `Mismatch at index ${mismatchIdx}; ${steps.length}-candidate limit`
-          : `Mismatch at index ${mismatchIdx}: '${step.checks[mismatchIdx].tile}' ≠ '${step.checks[mismatchIdx].target}'`;
+        : `Mismatch at index ${mismatchIdx}: '${mismatch.tile}' ≠ '${mismatch.target}'${
+            cursor === last && !found ? "; exhausted" : ""
+          }`;
       return {
         activeRule: "",
-        equation: `candidate #${step.number} (length ${step.tileLength}): "${step.candidate}"`,
+        equation: `candidate #${formatCount(cursor)} (length ${step.candidate.length}): "${step.candidate}"`,
         status,
       };
     },
@@ -713,11 +847,15 @@ function tilerSpec(_root, api) {
       api.subscribe((model) => () => {
         input = model.input;
         syncedPeriod = model.period;
-        result = api.traceTiler(input);
+        const match = api.tilerMatch(input);
+        const extent = candidateCount(alphabet, input.length);
+        found = match !== "";
+        last = found ? candidateRank(alphabet, match) : extent;
+        cached = { rank: zero, step: null };
         editor.value = input;
         editor.setAttribute("aria-invalid", "false");
         preset.value = api.presetIndex(input, syncedPeriod);
-        ctx.setTotal(result.steps.length);
+        ctx.setTotal(last, extent);
         ctx.setValid(true);
       })();
     },

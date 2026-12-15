@@ -82,22 +82,11 @@ to just enumerate all of the possible strings of those characters and see which
 one of those tiles the original string.
 
 ```haskell
-allCandidates :: Int -> [String]
-allCandidates n = [1..n] >>= \i -> replicateM i "roygbv"
-
-findTiler :: String -> String
-findTiler str =
-      fromMaybe str
-    . listToMaybe
-    . filter (isPrefixOf str . cycle)
-    $ allCandidates (length str)
+!!!misc/advent-knot.hs "allCandidates ::" "findTiler ::"
 ```
 
 This is short-circuiting and lazy: each candidate can be ruled out as soon as
 its first mismatch hits, and we move on immediately.
-
-All in all, this works if our strings are short, but for longer strings and
-longer tiles, it is going to take a while.
 
 For an extra complication, in the problem, there are wildcard tiles that can be
 filled by anything: ie `rgb?g?`, can be tiled with `rgb`, because if we repeat
@@ -112,64 +101,63 @@ cycled: rgbrgb
 So we have to modify our equality predicate a bit:
 
 ```haskell
-findTilerWild :: String -> String
-findTilerWild str =
-      fromMaybe str
-    . listToMaybe
-    . filter compatible
-    $ allCandidates (length str)
-  where
-    compatible tile = and $ zipWith match (cycle tile) str
-    match t '?' = True    -- the reference is a wildcard
-    match t r   = t == r  -- reference is fixed, must match
+!!!misc/advent-knot.hs "findTilerWild ::"
 ```
 
-This is still not great when we get to longer strings.
+Yeah, this is....not that great when we have larger strings. Try to play around
+with the performance on strings of different lengths, like
+[`rgb?g?`](?input=rgb?g?&period=3){.loadknot} for the easy case, or
+[`?g?rgy?g?rgb`](?input=?g?rgy?g?rgb&period=3){.loadknot} for a hard one.
 
 ::::: {#knot-tiler .knot-figure .knot-tiler}
 Try [`rgb?g?`](?input=rgb?g?&period=3){.loadknot} to see `findTilerWild` hit `"rgb"` on candidate #65, or watch it stall on [`?g?rgy?g?rgb`](?input=?g?rgy?g?rgb&period=3){.loadknot}.
 :::::
 
 Note that ie if we are trying to hit `royg`, it is still going to try _all_ of
-the `rrXX`, `ryXX`, `rgXX`, etc.; our comparison process short-circuits but the
-candidate tree search does not prune.
+the `rrXX`, `ryXX`, `rgXX`, etc.; our comparison process short-circuits within
+each trial, but the candidate tree search does not prune.
 
-Anyway it is clear this isn't going to work for the longer input in Part 2,
+This solution incidentally _does_ work for Part 1 of the challenge with only
+short strings, but this isn't going to work for the longer input in Part 2,
 sooooo let's rethink.
 
 Another Way
 -----------
 
-Well, one bad path from before gives us a hint: why try out anything that
-doesn't already match a prefix of the target? So, why not use the prefix as the
-starting point of our comparison?
+From observing the demo and examples, we can see that there is one catastrophic
+failure mode: that we did not prune the entire tree of possible candidates if
+we know they will all be duds.  Even if we knew all of `rrXX` will not work
+(because ie, the string starts with `ro`), our previous solution didn't prune
+that tree.
 
-We are really checking periodicity, we only need to compare the string
-against its lagged self.  If lagging the string by `3` gives you an equal
-string, then the string repeats with period `3`.
+But, this sort of points to an idea for an optimization: there is on reason to
+try out anything that doesn't already match a prefix of the *target*. So, why
+not use the prefix as the starting point of our comparison?
 
-For example, for `rgbrgbr`, we can try prefixes of 1, 2, 3...
+See, the entire puzzle is _really_ checking for _periodicity_, so we only need
+to compare the string against its lagged self.  If lagging the string by `3`
+gives you an equal string, then the string repeats with period `3`.
+
+For example, for `rgbrgbr`, we can try lags of 1, 2, 3...
 
 ```haskell
+try suffix after dropping 1
 r|gbrgbr    <- original string
  |rgbrgbr   <- lagged string dt=1
  |^xxxxx    <- fail
 
+try suffix after dropping 2
 rg|brgbr    <- original string
   |rgbrgbr  <- lagged string dt=2
   |^xxxx    <- fail
 
+try suffix after dropping 3
 rgb|rgbr    <- original string
    |rgbrgbr <- lagged string dt=3
    |^^^^    <- success!
 ```
 
-You can step through [lag 1](?input=rgbrgbr&period=1#knot-shift){.loadknot},
-[lag 2](?input=rgbrgbr&period=2#knot-shift){.loadknot}, and [lag
-3](?input=rgbrgbr&period=3#knot-shift){.loadknot} in the comparison figure
-further down.
-
-So we can just iterate over every suffix and see if it equals the target
+So we can just iterate over every *suffix* and see if it equals the target
 string. We can use `inits xs` and `tails xs` to check each prefix and
 suffix in order:
 
@@ -183,42 +171,14 @@ So, we'll just search over each split until the first time lagged `tails xs` is
 a prefix of the original string.
 
 ```haskell
-findPrefix :: String -> String
-findPrefix str =
-      maybe str fst
-    . listToMaybe
-    . filter (uncurry goodPrefix)
-    . drop 1
-    $ zip (inits str) (tails str)
-
-goodPrefix :: String -> String -> Bool
-goodPrefix prefix suffix = suffix `isPrefixOf` res
-  where
-    res = prefix ++ suffix  -- the original string
+!!!misc/advent-knot.hs "findPrefix ::" "goodPrefix ::"
 ```
 
 We can expand this to our wildcard version...
 
 ```haskell
-findPrefixWild :: String -> String
-findPrefixWild str =
-      maybe str fst
-    . listToMaybe
-    . filter (uncurry goodPrefixWild)
-    . drop 1
-    $ zip (inits str) (tails str)
-
-goodPrefixWild :: String -> String -> Bool
-goodPrefixWild prefix suffix = and $ zipWith match suffix res
-  where
-    res = prefix ++ suffix
-    match '?' _ = True    -- either side is a wildcard
-    match _ '?' = True
-    match a b   = a == b  -- both fixed, must match
+!!!misc/advent-knot.hs "findPrefixWild ::" "goodPrefixWild ::"
 ```
-
-However...this cannot work. Do you see why? Try loading [`b?bgb?br` at period
-2](?input=b?bgb?br&period=2#knot-shift){.loadknot} there and see:
 
 ::::: {#knot-shift .knot-figure .knot-compare}
 In [the default example](?input=?g?rgy?g?rgb&period=3#knot-shift){.loadknot}
@@ -226,14 +186,35 @@ at period 3, every pair passes the wildcard check. The last pair is the `b` at
 index 11 and the `?` at index 8.
 :::::
 
+You can step through [lag 1](?input=rgbrgbr&period=1#knot-shift){.loadknot},
+[lag 2](?input=rgbrgbr&period=2#knot-shift){.loadknot}, and [lag
+3](?input=rgbrgbr&period=3#knot-shift){.loadknot} to see the solver in action.
+
+Wildcards seem to work on either side work too: [`rgb?g?` at period
+3](?input=rgb?g?&period=3#knot-shift){.loadknot} finds the answer, and so does
+[`rg?rgy` at period 3](?input=rg?rgy&period=3#knot-shift){.loadknot}, where the
+`?` at index 2 lines up with the `y` at index 5.
+
+Wow! This is clean. But, it's incorrect. Do you see why? Try loading
+[`b?bgb?br` at period 2](?input=b?bgb?br&period=2#knot-shift){.loadknot} there
+and see:
+
 ```haskell
 b?|bgb?br
    b?bgb?br
-   ^^^^^?
+   ^^^^^?       <- false positive
 ```
 
 The new method is too lenient: it cannot know that `r` and `?` is incompatible
 with `?` and `g` in its previous cycle.
+
+Some other counter-examples where this gives a false positive for being too
+lenient are [`r?g` at period 1](?input=r?g&period=1#knot-shift){.loadknot},
+where the `?` gets compared against the `r` on one side and the `g` on the
+other, so the `r` and `g` themselves are never compared together. Also check
+out [`rgb?g?g` at period 3](?input=rgb?g?g&period=3#knot-shift){.loadknot},
+where adding an extra `g` to a true negative turns things into a false
+positive. Yikes.
 
 Tying the Knot
 --------------
@@ -252,10 +233,7 @@ After seeing `g`/`?`, the next time we hit a `?`, we can fill it in with the
 letter from two characters back (lag dt=2)
 
 This interplay is a little interesting...as we unfold, we fill in, and as we
-see future `?`s, we fill in based on the values we filled in recently....
-Load [`r?g????????b` at period 3](?input=r?g????????b&period=3#knot-backfill){.loadknot}
-into the backfill figure below to watch a single `g` get carried forward three
-times before it finally collides with the `b`.
+see future `?`s, we fill in based on the values we filled in recently.
 
 This is how the `fibs = 1 : 1 : zipWith (+) fibs (tail fibs)` trick works:
 
@@ -281,22 +259,11 @@ So our case here is perfect for knot-tying while unfolding the list, generating
 new items by zipping with yourself:
 
 ```haskell
-goodPrefixKnot :: String -> String -> Bool
-goodPrefixKnot prefix suffix = and $ zipWith match suffix res
-  where
-    -- zip the pick with the lagged self
-    res = prefix ++ zipWith pick suffix res
-    pick '?' p = p  -- use the lagged picked version
-    pick r   _ = r  -- otherwise keep as-is
-
-match :: Char -> Char -> Bool
-match '?' _ = True    -- either side is a wildcard
-match _ '?' = True
-match a b   = a == b  -- both fixed, must match
+!!!misc/advent-knot.hs "goodPrefixKnot ::" "match ::"
 ```
 
 ::::: {#knot-backfill .knot-figure .knot-backfill}
-In [the default example](?input=?g?rgy?g?rgb&period=3#knot-backfill){.loadknot},
+In [this example](?input=?g?rgy?g?rgb&period=3#knot-backfill){.loadknot},
 follow the `y` from index 5 to index 8. The second `zipWith` checks it against
 the `b` at index 11.
 :::::
@@ -304,23 +271,18 @@ the `b` at index 11.
 Try the [`b?bgb?br` example](?input=b?bgb?br&period=2#knot-backfill){.loadknot}
 from above!
 
+Try also [`r?g????????b` at period
+3](?input=r?g????????b&period=3#knot-backfill){.loadknot} to watch a single `g`
+get carried forward three times before it finally collides with the `b`.
+
 We can actually simplify this a little more...if you play around with the
 runner above, you can see that `pick` has enough information to declare the
 mismatch immediately. We can substitute a sentinel value like `!` and our final
 check is if any conflict markers `!` exist:
 
-~~~haskell
-goodPrefixFinal :: String -> String -> Bool
-goodPrefixFinal prefix suffix = '!' `notElem` res
-  where
-    -- zip the pick with the lagged self
-    res = prefix ++ zipWith pick suffix res
-    pick '?' p = p -- use the lagged pick version
-    pick r p
-      | r == p = r -- consistent
-      | p == '?' = r -- nothing to conflict with
-      | otherwise = '!' -- conflict
-~~~
+```haskell
+!!!misc/advent-knot.hs "goodPrefixFinal ::"
+```
 
 Because of short-circuiting, this still quits as soon as we find the first
 conflict.
@@ -342,3 +304,13 @@ passes), and other interesting examples...try to break it!
 
 Is there a take-away? If you want to generate something that refers to earlier
 versions of itself, reach for `zipWith` and some `drop`/`tails` delay!
+
+As always, have a great holiday season and merry Christmas. If you do try to
+work through Advent of Code this year, let me know on [twitter][] (I'm
+*@mstk*) and join us at the libera chat `#adventofcode` channel. I will be
+posting my 12-day summary and reflections soon to this blog too once I clean
+them all up.
+
+[twitter]: https://twitter.com/mstk "Twitter"
+
+Until next time, happy Haskelling!

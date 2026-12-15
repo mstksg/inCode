@@ -270,10 +270,57 @@
     gap: 0.5rem;
     align-items: center;
   }
-  .knot-timeline input {
+  .knot-track {
+    --thumb: 16px;
+    --end-x: calc(var(--thumb) / 2 + var(--end, 1) * (100% - var(--thumb)));
+    position: relative;
     flex: 1;
     min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+  .knot-track input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
     accent-color: var(--accent);
+  }
+  // Steps evaluation never reaches.
+  .knot-track.unreached::after {
+    content: "";
+    position: absolute;
+    left: var(--end-x);
+    right: 0;
+    top: 50%;
+    height: 8px;
+    transform: translateY(-50%);
+    border-radius: 2px;
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--control) 0 3px,
+      var(--border) 3px 4px
+    );
+    pointer-events: none;
+  }
+  .knot-track button.knot-end {
+    position: absolute;
+    left: var(--end-x);
+    top: 50%;
+    z-index: 1;
+    width: 4px;
+    min-height: 0;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 1px;
+    background: var(--green);
+    transform: translate(-50%, -50%);
+  }
+  .knot-track button.knot-end:hover {
+    background: var(--accent);
+  }
+  .knot-track button.knot-end[hidden] {
+    display: none;
   }
   .knot-timeline output {
     min-width: 6ch;

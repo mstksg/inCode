@@ -93,15 +93,14 @@ for (let size = 1; size <= 7; size++) {
   }
 }
 
-// Use the published definition as reproduced in the article. Recording each
-// emitted character also checks that the two implementations stop at the same index.
-const article = readFileSync(
-  new URL("../../../copy/entries/advent-knot.md", import.meta.url),
+// Use the published definition from the code sample the article includes.
+// Recording each emitted character also checks that the two implementations
+// stop at the same index.
+const codeSample = readFileSync(
+  new URL("../../../code-samples/misc/advent-knot.hs", import.meta.url),
   "utf8",
 );
-const definition = article.match(
-  /~~~haskell\n(goodPrefixFinal ::[\s\S]+?)\n~~~/,
-)[1];
+const definition = codeSample.match(/^(goodPrefixFinal ::[\s\S]+?)\n\n/m)[1];
 const recursiveList = definition
   .replace(
     "goodPrefixFinal :: String -> String -> Bool",
@@ -146,3 +145,33 @@ main = interact (unlines . map check . lines)
 console.log(
   `Passed ${cases.length} exhaustive cases against the residue-class oracle and Haskell.`,
 );
+
+// The tiler finds findTilerWild's answer in closed form; check it against
+// actually enumerating allCandidates, including targets nothing can match.
+const tiler = await import(
+  pathToFileURL(resolve(process.argv[2], "../../Tiler/index.js")).href
+);
+const letters = Array.from(tiler.alphabet);
+const layers = [[""]];
+for (let k = 1; k <= 4; k++) {
+  layers.push(layers[k - 1].flatMap((p) => letters.map((c) => p + c)));
+}
+let tilerCases = 0;
+for (let n = 1; n <= 4; n++) {
+  for (const target of layers[n].map((s) =>
+    Array.from(s, (c) => "rbx?"[letters.indexOf(c) % 4]).join(""),
+  )) {
+    const compatible = (tile) =>
+      Array.from(target).every((t, i) => t === "?" || t === tile[i % tile.length]);
+    const brute =
+      layers
+        .slice(1, n + 1)
+        .flat()
+        .find(compatible) ?? null;
+    const closed = tiler.firstMatch(target);
+    assert.equal(closed.value0 ?? null, brute, target);
+    if (brute) assert.equal(tiler.checkCandidate(target)(brute).matched, true);
+    tilerCases += 1;
+  }
+}
+console.log(`Passed ${tilerCases} tiler targets against brute-force enumeration.`);

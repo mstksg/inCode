@@ -41,7 +41,7 @@ import Knot
   , fromReduction
   )
 import Store as Store
-import Tiler (TilerResult, traceTiler)
+import Tiler (CandidateCheck, alphabet, checkCandidate, firstMatch)
 import Web.DOM.Document as Document
 import Web.DOM.Element as Element
 import Web.DOM.NodeList as NodeList
@@ -96,7 +96,9 @@ type WidgetAPI =
   , traceFibs :: Int -> Array FibStep
   , tone :: String -> String
   , trace :: Fn3 String String Int (Array Reduction)
-  , traceTiler :: String -> TilerResult
+  , tilerAlphabet :: String
+  , tilerMatch :: String -> String
+  , checkCandidate :: Fn2 String String CandidateCheck
   , validate :: Fn2 String String ValidationResult
   , presetIndex :: Fn2 String Int String
   , stepView :: Fn6 String (Array Reduction) Int Int Boolean Boolean StepView
@@ -122,7 +124,9 @@ main = do
     , traceFibs
     , tone
     , trace: mkFn3 trace
-    , traceTiler
+    , tilerAlphabet: alphabet
+    , tilerMatch: fromMaybe "" <<< firstMatch
+    , checkCandidate: mkFn2 checkCandidate
     , validate: mkFn2 \input periodStr -> case validate input periodStr of
         Right period -> { valid: true, validInput: true, validPeriod: true, period, error: "" }
         Left err -> case err of
