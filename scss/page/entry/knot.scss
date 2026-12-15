@@ -100,6 +100,9 @@
     dominant-baseline: middle;
     font: 700 17px monospace;
   }
+  &.knot-fibs .knot-value {
+    font-size: 13px;
+  }
   .knot-index {
     fill: var(--muted);
     text-anchor: middle;
@@ -114,9 +117,13 @@
   .knot-cell[data-row="alias"] rect {
     stroke: var(--purple);
   }
-  .knot-cell.pending rect {
+  .knot-cell.pending rect,
+  .knot-cell.ghost rect {
     stroke-dasharray: 2 2;
     opacity: 0.8;
+  }
+  .knot-cell.ghost {
+    opacity: 0.35;
   }
   .knot-cell.active rect {
     stroke-width: 2;

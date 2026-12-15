@@ -1,20 +1,26 @@
 const pitch = 40;
+const radius = 14;
 const inputY = 29;
 const resultY = 103;
 const aliasY = 190;
-const x = (column) => pitch * column + 20;
 
 export const preventDefault = (e) => () => e.preventDefault();
 
+// Figure class → spec builder. Anything else is a list figure (figureSpec).
+const specBuilders = {
+  "knot-tiler": tilerSpec,
+  "knot-fibs": fibsSpec,
+};
+
 export const mountFigures = (api) => () => {
   const mount = () => {
-    document
-      .querySelectorAll(".knot-figure")
-      .forEach((root, index) =>
-        root.classList.contains("knot-tiler")
-          ? mountTiler(root, index, api)
-          : mountFigure(root, index, api),
+    document.querySelectorAll(".knot-figure").forEach((root, index) => {
+      const kind = Object.keys(specBuilders).find((cls) =>
+        root.classList.contains(cls),
       );
+      const build = kind ? specBuilders[kind] : figureSpec;
+      mountDiagram(root, index, api, build(root, index, api));
+    });
     api.onReady();
   };
   if (document.readyState === "loading") {
@@ -24,56 +30,42 @@ export const mountFigures = (api) => () => {
   }
 };
 
-function mountFigure(root, id, api) {
-  const mode = root.classList.contains("knot-compare")
-    ? "compare"
-    : root.classList.contains("knot-backfill")
-      ? "backfill"
-      : "fused";
-  const compare = mode === "compare";
+function mountDiagram(root, id, api, spec) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const labels = compare
-    ? [
-        ["input", inputY],
-        ["input", resultY],
-        ["shifted", resultY + 15],
-      ]
-    : [
-        ["input", inputY],
-        ["res", resultY],
-        ["res", aliasY],
-        ["same list", aliasY + 15],
-      ];
-  const diagramHeight = compare ? 143 : 226;
+  const colPitch = spec.pitch || pitch;
+  const colX = (col) => colPitch * col + colPitch / 2;
+  const minCursor = spec.minCursor || 0;
+  const speeds = spec.speeds || [
+    ["0.5", "½×"],
+    ["1", "1×"],
+    ["2", "2×"],
+  ];
 
   root.innerHTML = `
-    <div class="knot-fields">
-      <label>Example <select class="knot-example"><option value="">Custom</option>
-        ${api.examples.map((ex, i) => `<option value="${i}">${ex.name}</option>`).join("")}
-      </select></label>
-      <label>Input <input class="knot-input" type="text" maxlength="${api.maxInputLength}" spellcheck="false"
-        autocomplete="off" autocapitalize="off" aria-describedby="knot-help-${id}"></label>
-      <label>Period <input class="knot-period" type="number" min="1" step="1" required></label>
-      <small id="knot-help-${id}">Use 1–${api.maxInputLength} letters, digits or question marks.</small>
-    </div>
+    ${spec.fieldsHtml || ""}
     <div class="knot-diagram">
-      <svg class="knot-labels" width="66" height="${diagramHeight}" aria-hidden="true">
-        ${labels.map(([name, y]) => `<text x="9" y="${y}"${name.includes(" ") || name === "shifted" ? ' class="knot-sub"' : ""}>${name}</text>`).join("")}
+      <svg class="knot-labels" width="66" height="${spec.diagramHeight}" aria-hidden="true">
+        ${spec.labels
+          .map(
+            (l) =>
+              `<text x="9" y="${l.y}"${l.sub ? ' class="knot-sub"' : ""}>${l.name}</text>`,
+          )
+          .join("")}
       </svg>
-      <div class="knot-scroll" tabindex="0" role="region" aria-label="Scrollable list diagram" aria-keyshortcuts="ArrowLeft ArrowRight Home End Space">
-        <svg class="knot-grid" height="${diagramHeight}" role="img"></svg>
+      <div class="knot-scroll" tabindex="0" role="region" aria-label="${spec.regionLabel || "Scrollable diagram"}" aria-keyshortcuts="ArrowLeft ArrowRight Home End Space">
+        <svg class="knot-grid" height="${spec.diagramHeight}" role="img"></svg>
       </div>
     </div>
-    ${compare ? "" : '<div class="knot-key"><span>Same element of <code>res</code></span><span>Compatibility check</span><span>Unevaluated ·</span></div>'}
+    ${spec.keyHtml || ""}
     <div class="knot-controls">
       <button type="button" data-action="play">Play</button>
       <button type="button" data-action="reset">Reset</button>
       <label class="knot-speed">Speed <select aria-label="Playback speed">
-        <option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option>
+        ${speeds.map(([v, lbl]) => `<option value="${v}"${v === "1" ? " selected" : ""}>${lbl}</option>`).join("")}
       </select></label>
       <div class="knot-timeline">
         <button type="button" data-action="previous" aria-label="Previous step" title="Previous step">←</button>
-        <input type="range" min="0" aria-label="Evaluation step">
+        <input type="range" min="${minCursor}" aria-label="Evaluation step">
         <button type="button" data-action="next" aria-label="Next step" title="Next step">→</button>
         <output></output>
       </div>
@@ -81,12 +73,11 @@ function mountFigure(root, id, api) {
     <div class="knot-description">
       <div><code class="knot-reduction"></code><p class="knot-status" role="status"></p></div>
       ${
-        compare
-          ? ""
-          : `<pre class="knot-code"><code>${api
-              .clausesFor(mode)
+        spec.clauses && spec.clauses.length
+          ? `<pre class="knot-code"><code>${spec.clauses
               .map((c) => `<span data-rule="${c.rule}">${c.line}</span>`)
               .join("\n")}</code></pre>`
+          : ""
       }
     </div>`;
 
@@ -100,71 +91,71 @@ function mountFigure(root, id, api) {
   const button = (action) => find(`[data-action="${action}"]`);
   const ruleLines = root.querySelectorAll("[data-rule]");
 
-  let input = "";
-  let period = 1;
-  let trace = [];
-  let cursor = 0;
+  let total = 0;
+  let cursor = minCursor;
   let playing = false;
   let frame = null;
+  let timer = null;
   let pending = -1;
   let valid = true;
 
-  function cell(index, column, y, value, active, row) {
-    return `<g class="knot-cell ${api.tone(value)}${active ? " active" : ""}" data-row="${row}"
-      data-index="${index}" data-value="${value}" transform="translate(${x(column)} ${y})">
-      <rect x="-14" y="-14" width="28" height="28"/>
-      <text class="knot-value" y="1">${value}</text>
-      <text class="knot-index" y="24">${index}</text>
+  function renderCell(c) {
+    const active = c.active ? " active" : "";
+    const extra = c.classes ? ` ${c.classes}` : "";
+    const hw = spec.cellHalfWidth || 14;
+    return `<g class="knot-cell ${api.tone(c.value)}${active}${extra}" data-row="${c.row || "input"}"
+      data-index="${c.index}" data-value="${c.value}" transform="translate(${colX(c.col)} ${c.y})">
+      <rect x="${-hw}" y="-14" width="${hw * 2}" height="28"/>
+      <text class="knot-value" y="1">${c.value}</text>
+      <text class="knot-index" y="24">${c.index}</text>
     </g>`;
   }
 
+  function renderShare(s) {
+    const start = colX(s.fromCol) + (s.dxStart !== undefined ? s.dxStart : 11);
+    const end = colX(s.toCol) - (s.dxEnd !== undefined ? s.dxEnd : 10);
+    const down = s.toY > s.fromY;
+    const midY1 = s.fromY + (down ? 41 : -38);
+    const midY2 = s.toY + (down ? -32 : 30);
+    const cls = `knot-share${s.revealed ? " revealed" : ""}${s.incoming ? " incoming" : ""}${s.outgoing ? " outgoing" : ""}`;
+    return `<path class="${cls}" marker-end="url(#knot-share-${id})"
+      d="M ${start} ${s.fromY} C ${start} ${midY1}, ${end} ${midY2}, ${end} ${s.toY}"/>`;
+  }
+
   function draw(stepIdx, animating) {
-    const view = api.stepView(mode, trace, cursor, stepIdx, true, false);
-    const column = view.column;
-    const width = (input.length + period) * pitch;
+    const scene = spec.buildScene(cursor, stepIdx, animating);
+    const width = Math.max(colPitch, scene.width);
     grid.setAttribute("width", width);
-    grid.setAttribute("viewBox", `0 0 ${width} ${diagramHeight}`);
-    const values = Array.from(input, (_, i) =>
-      i < cursor ? trace[i].output : "·",
-    );
-    grid.setAttribute(
-      "aria-label",
-      compare
-        ? `Input: ${input}. Same input shifted by ${period} columns.`
-        : `Input: ${input}. res: ${values.map((v) => (v === "·" ? "unevaluated" : v)).join(", ")}. The bottom row shows the same elements shifted by ${period} columns.`,
-    );
-    const sharing = compare
-      ? ""
-      : values
-          .map((value, i) => {
-            // Offset the endpoints from vertical argument paths and index labels.
-            const start = x(i) + 11;
-            const end = x(i + period) - 10;
-            const incoming = i + period === column;
-            const outgoing = i === column && !animating;
-            return `<path class="knot-share${value !== "·" ? " revealed" : ""}${incoming ? " incoming" : ""}${outgoing ? " outgoing" : ""}"
-              marker-end="url(#knot-share-${id})"
-              d="M ${start} ${resultY + 12} C ${start} ${resultY + 53}, ${end} ${aliasY - 44}, ${end} ${aliasY - 12}"/>`;
-          })
-          .join("");
-    const edges = view.edges
+    grid.setAttribute("viewBox", `0 0 ${width} ${spec.diagramHeight}`);
+    if (scene.ariaLabel) grid.setAttribute("aria-label", scene.ariaLabel);
+
+    const highlights = (scene.highlights || [])
       .map(
-        ({ from, to, value, kind, row, animated }) => `
-      <path class="knot-edge ${kind} ${api.tone(value)}" data-origin="${row}"
-        d="M ${x(column)} ${from} V ${to}" ${animated ? `marker-end="url(#knot-arrow-${kind}-${id})"` : ""}/>`,
+        (h) =>
+          `<rect class="knot-column${h.kind ? ` knot-column-${h.kind}` : ""}" x="${colX(h.col) - (colPitch / 2 - 2)}" y="3" width="${colPitch - 4}" height="${h.height !== undefined ? h.height : spec.diagramHeight - 7}"/>`,
       )
       .join("");
-    const animatedPaths = view.edges.filter((edge) => edge.animated);
+    const shares = (scene.shares || []).map(renderShare).join("");
+    const edges = (scene.edges || [])
+      .map(
+        (e) =>
+          `<path class="knot-edge ${e.kind || "selected"} ${api.tone(String(e.value))}" data-origin="${e.row || "input"}"
+            d="M ${colX(e.col)} ${e.from} V ${e.to}" ${e.animated ? `marker-end="url(#knot-arrow-${e.kind || "selected"}-${id})"` : ""}/>`,
+      )
+      .join("");
+    const animatedEdges = (scene.edges || []).filter((e) => e.animated);
     const tokens = animating
-      ? animatedPaths
+      ? animatedEdges
           .map(
-            ({ from, value }) => `
-      <g class="knot-token ${api.tone(value)}" transform="translate(${x(column)} ${from})">
-        <circle r="10"/><text class="knot-value" y="1">${value}</text>
-      </g>`,
+            (e) =>
+              `<g class="knot-token ${api.tone(String(e.value))}" transform="translate(${colX(e.col)} ${e.from})">
+                <circle r="${spec.tokenRadius || 10}"/><text class="knot-value" y="1">${e.value}</text>
+              </g>`,
           )
           .join("")
       : "";
+    const cells = (scene.cells || []).map(renderCell).join("");
+
     grid.innerHTML = `
       <defs>${["selected", "conflicting", "comparison"]
         .map(
@@ -177,61 +168,24 @@ function mountFigure(root, id, api) {
       <marker id="knot-share-${id}" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto" markerUnits="userSpaceOnUse">
         <path class="knot-share-head" d="M 0 0 L 6 3 L 0 6 Z"/>
       </marker></defs>
-      ${column < 0 ? "" : `<rect class="knot-column" x="${x(column) - 18}" y="3" width="36" height="${diagramHeight - 7}"/>`}
-      ${sharing}${edges}
-      ${Array.from(input, (value, i) => cell(i, i, inputY, value, i === column, "input")).join("")}
-      ${
-        compare
-          ? Array.from(input, (value, i) =>
-              cell(
-                i,
-                i + period,
-                resultY,
-                value,
-                i + period === column,
-                "shifted",
-              ),
-            ).join("")
-          : values
-              .map(
-                (value, i) =>
-                  cell(i, i, resultY, value, i === column, "result") +
-                  cell(
-                    i,
-                    i + period,
-                    aliasY,
-                    value,
-                    i === column || i + period === column,
-                    "alias",
-                  ),
-              )
-              .join("")
-      }
-      ${!compare && animating && view.hasFeedback ? '<circle class="knot-feedback-pulse" r="4"/>' : ""}
+      ${highlights}${shares}${edges}${cells}
+      ${animating && scene.pulse ? '<circle class="knot-feedback-pulse" r="4"/>' : ""}
       ${tokens}`;
-    return animatedPaths;
+    return animatedEdges;
   }
 
   function update(stepIdx, showReduction = true) {
-    const view = api.stepView(
-      mode,
-      trace,
-      cursor,
-      stepIdx,
-      showReduction,
-      false,
-    );
-    timeline.max = trace.length;
-    timeline.value = cursor;
-    timeline.setAttribute(
-      "aria-valuetext",
-      `Step ${cursor} of ${trace.length}`,
-    );
-    counter.value = `${cursor} / ${trace.length}`;
+    const view = spec.statusView(cursor, stepIdx, showReduction);
+    timeline.min = total ? minCursor : 0;
+    timeline.max = total;
+    timeline.value = total ? cursor : 0;
+    timeline.setAttribute("aria-valuetext", `Step ${cursor} of ${total}`);
+    counter.value = `${total ? cursor : 0} / ${total}`;
     button("play").textContent = playing ? "Pause" : "Play";
-    button("previous").disabled = cursor === 0 && pending < 0;
-    button("next").disabled = cursor === trace.length;
-    button("reset").disabled = cursor === 0 && pending < 0;
+    button("previous").disabled =
+      !valid || (cursor <= minCursor && pending < 0);
+    button("next").disabled = !valid || cursor >= total;
+    button("reset").disabled = !valid || (cursor <= minCursor && pending < 0);
     for (const line of ruleLines) {
       const active =
         view.activeRule !== "" && line.dataset.rule === view.activeRule;
@@ -246,13 +200,13 @@ function mountFigure(root, id, api) {
   }
 
   function bringIntoView(stepIdx) {
-    if (stepIdx < 0 || stepIdx >= trace.length) return;
-    const center = x(trace[stepIdx].index);
+    const col = spec.focusCol(stepIdx);
+    if (col < 0) return;
+    const center = colX(col);
     if (
-      center + pitch > scroller.scrollLeft + scroller.clientWidth ||
-      center < scroller.scrollLeft + pitch
+      center + colPitch > scroller.scrollLeft + scroller.clientWidth ||
+      center < scroller.scrollLeft + colPitch
     ) {
-      // Leave context around the active column without scrolling the page itself.
       scroller.scrollLeft = Math.max(0, center - scroller.clientWidth / 2);
     }
   }
@@ -265,39 +219,57 @@ function mountFigure(root, id, api) {
     if (follow) bringIntoView(stepIdx);
   }
 
-  function seek(next) {
+  function stopMotion() {
     if (frame !== null) cancelAnimationFrame(frame);
+    if (timer !== null) clearTimeout(timer);
     frame = null;
+    timer = null;
     pending = -1;
     playing = false;
-    cursor = Math.max(0, Math.min(next, trace.length));
-    render(true);
-    if (!cursor) scroller.scrollLeft = 0;
   }
 
-  function animate(direction = 1) {
+  function seek(next) {
+    stopMotion();
+    cursor = Math.max(minCursor, Math.min(next, total));
+    render(true);
+    if (cursor <= minCursor) scroller.scrollLeft = 0;
+  }
+
+  function animateStep(direction = 1) {
+    if (spec.instantPlayback) {
+      cursor += direction;
+      render(true);
+      if (playing && cursor < total) {
+        const speed = Number(find(".knot-speed select").value);
+        timer = setTimeout(
+          () => animateStep(1),
+          (motion.matches ? 240 : 110) / speed,
+        );
+      } else {
+        stopMotion();
+        update(cursor - 1);
+      }
+      return;
+    }
+
     const backwards = direction < 0;
     if (backwards) cursor -= 1;
     const stepIdx = cursor;
-    const step = trace[stepIdx];
     pending = stepIdx;
     const reduced = motion.matches;
     const speed = Number(find(".knot-speed select").value);
-    const hasFeedback = !compare && !!step.feedback && !reduced;
-    const duration =
-      ((playing ? (reduced ? 350 : 850) : 420) + (hasFeedback ? 140 : 0)) /
-      speed;
-    const revealAt = reduced ? 0 : 0.72;
-    let start;
-    let revealed = false;
     const paths = reduced ? [] : draw(stepIdx, true);
     const tokens = Array.from(grid.querySelectorAll(".knot-token"));
-    const pulse = hasFeedback
-      ? grid.querySelector(".knot-feedback-pulse")
-      : null;
+    const pulse = !reduced ? grid.querySelector(".knot-feedback-pulse") : null;
     const incoming = pulse && grid.querySelector(".knot-share.incoming");
     const incomingLength = incoming && incoming.getTotalLength();
+    const duration =
+      ((playing ? (reduced ? 350 : 850) : 420) + (pulse ? 140 : 0)) / speed;
+    const revealAt = reduced ? 0 : 0.72;
     const handoff = pulse ? 0.33 : 0.15;
+    let start;
+    let revealed = false;
+
     update(stepIdx, !pulse || backwards);
     bringIntoView(stepIdx);
 
@@ -310,7 +282,7 @@ function mountFigure(root, id, api) {
           update(stepIdx, !tracing);
         }
         pulse.style.visibility = tracing ? "visible" : "hidden";
-        if (tracing) {
+        if (tracing && incoming) {
           const point = incoming.getPointAtLength(
             (incomingLength * position) / handoff,
           );
@@ -321,11 +293,11 @@ function mountFigure(root, id, api) {
       const time = Math.max(0, (position - handoff) / (1 - handoff));
       const eased = time * time * (3 - 2 * time);
       tokens.forEach((token, i) => {
-        const { from, to } = paths[i];
+        const { col, from, to } = paths[i];
         token.style.visibility = pulse && tracing ? "hidden" : "visible";
         token.setAttribute(
           "transform",
-          `translate(${x(step.index)} ${from + (to - from) * eased})`,
+          `translate(${colX(col)} ${from + (to - from) * eased})`,
         );
       });
     }
@@ -343,7 +315,7 @@ function mountFigure(root, id, api) {
         animateProgress(progress / revealAt);
       }
       if (progress < 1) frame = requestAnimationFrame(tick);
-      else if (playing && cursor < trace.length) animate();
+      else if (playing && cursor < total) animateStep(1);
       else {
         frame = null;
         playing = false;
@@ -356,31 +328,31 @@ function mountFigure(root, id, api) {
   function stepBy(direction) {
     seek(cursor);
     const target = cursor + direction;
-    if (target < 0 || target > trace.length) return;
-    if (motion.matches) seek(target);
-    else animate(direction);
+    if (target < minCursor || target > total) return;
+    if (motion.matches || spec.instantPlayback) seek(target);
+    else animateStep(direction);
   }
 
   function toggle() {
     if (playing) seek(cursor);
-    else {
-      seek(cursor === trace.length ? 0 : cursor);
+    else if (total > minCursor) {
+      seek(cursor >= total ? minCursor : cursor);
       playing = true;
-      animate();
+      animateStep(1);
     }
   }
 
   button("play").addEventListener("click", toggle);
   button("previous").addEventListener("click", () => stepBy(-1));
   button("next").addEventListener("click", () => stepBy(1));
-  button("reset").addEventListener("click", () => seek(0));
+  button("reset").addEventListener("click", () => seek(minCursor));
   timeline.addEventListener("input", () => seek(Number(timeline.value)));
   scroller.addEventListener("keydown", (event) => {
     const actions = {
       ArrowLeft: () => stepBy(-1),
       ArrowRight: () => stepBy(1),
-      Home: () => seek(0),
-      End: () => seek(trace.length),
+      Home: () => seek(minCursor),
+      End: () => seek(total),
       " ": toggle,
     };
     if (
@@ -396,308 +368,496 @@ function mountFigure(root, id, api) {
   });
   motion.addEventListener("change", () => seek(cursor));
 
-  const editor = find(".knot-input");
-  const periodField = find(".knot-period");
-  const preset = find(".knot-example");
-  function configure() {
-    const check = api.validate(editor.value, periodField.value);
-    editor.setAttribute("aria-invalid", String(!check.validInput));
-    periodField.max = Math.max(1, editor.value.length);
-    periodField.setAttribute("aria-invalid", String(!check.validPeriod));
-    valid = check.valid;
-    if (!valid) {
-      seek(0);
-      status.textContent = check.error;
-      button("play").disabled = true;
-      button("next").disabled = true;
-      timeline.disabled = true;
-      return;
-    }
-    const unchanged = input === editor.value && period === check.period;
-    api.setModel(editor.value, check.period)();
-    if (unchanged) {
-      button("play").disabled = false;
-      timeline.disabled = false;
-      seek(0);
-    }
-  }
-  preset.addEventListener("change", () => {
-    if (preset.value === "") return;
-    const ex = api.examples[Number(preset.value)];
-    if (!ex) return;
-    editor.value = ex.input;
-    periodField.value = ex.period;
-    configure();
-  });
-  for (const field of [editor, periodField]) {
-    field.addEventListener("input", () => {
-      preset.value = "";
-      configure();
-    });
-  }
-  api.subscribe((model) => () => {
-    valid = true;
-    input = model.input;
-    period = model.period;
-    trace = api.trace(mode, input, period);
-    editor.value = input;
-    editor.setAttribute("aria-invalid", "false");
-    periodField.max = Math.max(1, input.length);
-    periodField.value = period;
-    periodField.setAttribute("aria-invalid", "false");
-    preset.value = api.presetIndex(input, period);
-    button("play").disabled = false;
-    timeline.disabled = false;
-    seek(0);
-  })();
+  const ctx = {
+    find,
+    setTotal(nextTotal) {
+      total = nextTotal;
+    },
+    setValid(isValid, errorMsg) {
+      valid = isValid;
+      if (!valid) {
+        seek(minCursor);
+        if (errorMsg !== undefined) status.textContent = errorMsg;
+        button("play").disabled = true;
+        button("next").disabled = true;
+        timeline.disabled = true;
+      } else {
+        button("play").disabled = false;
+        timeline.disabled = false;
+        seek(minCursor);
+      }
+    },
+    seek,
+  };
+  spec.init(ctx);
 }
 
-function mountTiler(root, id, api) {
-  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const diagramHeight = 226;
+// Example / Input (/ Period) fields for figures synced through the shared store.
+function syncedFieldsHtml(api, id, help, withPeriod) {
+  return `
+      <div class="knot-fields">
+        <label>Example <select class="knot-example"><option value="">Custom</option>
+          ${api.examples.map((ex, i) => `<option value="${i}">${ex.name}</option>`).join("")}
+        </select></label>
+        <label>Input <input class="knot-input" type="text" maxlength="${api.maxInputLength}" spellcheck="false"
+          autocomplete="off" autocapitalize="off" aria-describedby="knot-help-${id}"></label>
+        ${withPeriod ? '<label>Period <input class="knot-period" type="number" min="1" step="1" required></label>' : ""}
+        <small id="knot-help-${id}">${help}</small>
+      </div>`;
+}
 
-  root.innerHTML = `
-    <div class="knot-fields">
-      <label>Example <select class="knot-example"><option value="">Custom</option>
-        ${api.examples.map((ex, i) => `<option value="${i}">${ex.name}</option>`).join("")}
-      </select></label>
-      <label>Input <input class="knot-input" type="text" maxlength="${api.maxInputLength}" spellcheck="false"
-        autocomplete="off" autocapitalize="off" aria-describedby="knot-help-${id}"></label>
-      <small id="knot-help-${id}">Enumerates candidates from "roygbv" (up to 300 steps).</small>
-    </div>
-    <div class="knot-diagram">
-      <svg class="knot-labels" width="66" height="${diagramHeight}" aria-hidden="true">
-        <text x="9" y="${inputY}">target</text>
-        <text x="9" y="${resultY}">cycled</text>
-        <text x="9" y="${aliasY}">cand</text>
-      </svg>
-      <div class="knot-scroll" tabindex="0" role="region" aria-label="Scrollable candidate diagram" aria-keyshortcuts="ArrowLeft ArrowRight Home End Space">
-        <svg class="knot-grid" height="${diagramHeight}" role="img"></svg>
-      </div>
-    </div>
-    <div class="knot-controls">
-      <button type="button" data-action="play">Play</button>
-      <button type="button" data-action="reset">Reset</button>
-      <label class="knot-speed">Speed <select aria-label="Playback speed">
-        <option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
-      </select></label>
-      <div class="knot-timeline">
-        <button type="button" data-action="previous" aria-label="Previous candidate" title="Previous candidate">←</button>
-        <input type="range" min="1" aria-label="Candidate step">
-        <button type="button" data-action="next" aria-label="Next candidate" title="Next candidate">→</button>
-        <output></output>
-      </div>
-    </div>
-    <div class="knot-description">
-      <div><code class="knot-reduction"></code><p class="knot-status" role="status"></p></div>
-    </div>`;
+// Calls `load(example)` whenever a preset (not "Custom") is picked.
+function onPresetPicked(api, preset, load) {
+  preset.addEventListener("change", () => {
+    const ex = preset.value === "" ? null : api.examples[Number(preset.value)];
+    if (ex) load(ex);
+  });
+}
 
-  const find = (selector) => root.querySelector(selector);
-  const grid = find(".knot-grid");
-  const scroller = find(".knot-scroll");
-  const timeline = find(".knot-timeline input");
-  const counter = find(".knot-timeline output");
-  const status = find(".knot-status");
-  const equation = find(".knot-reduction");
-  const button = (action) => find(`[data-action="${action}"]`);
-  const editor = find(".knot-input");
-  const preset = find(".knot-example");
+function figureSpec(root, id, api) {
+  const mode = root.classList.contains("knot-compare")
+    ? "compare"
+    : root.classList.contains("knot-backfill")
+      ? "backfill"
+      : "fused";
+  const compare = mode === "compare";
+  let input = "";
+  let period = 1;
+  let trace = [];
 
+  return {
+    diagramHeight: compare ? 143 : 226,
+    regionLabel: "Scrollable list diagram",
+    fieldsHtml: syncedFieldsHtml(
+      api,
+      id,
+      `Use 1–${api.maxInputLength} letters, digits or question marks.`,
+      true,
+    ),
+    labels: compare
+      ? [
+          { name: "input", y: inputY },
+          { name: "input", y: resultY },
+          { name: "shifted", y: resultY + 15, sub: true },
+        ]
+      : [
+          { name: "input", y: inputY },
+          { name: "res", y: resultY },
+          { name: "res", y: aliasY },
+          { name: "same list", y: aliasY + 15, sub: true },
+        ],
+    keyHtml: compare
+      ? ""
+      : '<div class="knot-key"><span>Same element of <code>res</code></span><span>Compatibility check</span><span>Unevaluated ·</span></div>',
+    clauses: compare ? [] : api.clausesFor(mode),
+
+    buildScene(cursor, stepIdx, animating) {
+      const view = api.stepView(mode, trace, cursor, stepIdx, true, false);
+      const column = view.column;
+      const values = Array.from(input, (_, i) =>
+        i < cursor ? trace[i].output : "·",
+      );
+      const shares = compare
+        ? []
+        : values.map((val, i) => ({
+            fromCol: i,
+            fromY: resultY + 12,
+            toCol: i + period,
+            toY: aliasY - 12,
+            revealed: val !== "·",
+            incoming: i + period === column,
+            outgoing: i === column && !animating,
+          }));
+      const cells = [
+        ...Array.from(input, (val, i) => ({
+          index: i,
+          col: i,
+          y: inputY,
+          value: val,
+          active: i === column,
+          row: "input",
+        })),
+        ...(compare
+          ? Array.from(input, (val, i) => ({
+              index: i,
+              col: i + period,
+              y: resultY,
+              value: val,
+              active: i + period === column,
+              row: "shifted",
+              classes: i + period >= input.length ? "ghost" : "",
+            }))
+          : values.flatMap((val, i) => [
+              {
+                index: i,
+                col: i,
+                y: resultY,
+                value: val,
+                active: i === column,
+                row: "result",
+              },
+              {
+                index: i,
+                col: i + period,
+                y: aliasY,
+                value: val,
+                active: i === column || i + period === column,
+                row: "alias",
+              },
+            ])),
+      ];
+      return {
+        width: (input.length + period) * pitch,
+        ariaLabel: compare
+          ? `Input: ${input}. Same input shifted by ${period} columns.`
+          : `Input: ${input}. res: ${values.map((v) => (v === "·" ? "unevaluated" : v)).join(", ")}. The bottom row shows the same elements shifted by ${period} columns.`,
+        highlights: column >= 0 ? [{ col: column }] : [],
+        shares,
+        edges: view.edges.map((e) => ({
+          col: column,
+          from: e.from,
+          to: e.to,
+          value: e.value,
+          kind: e.kind,
+          row: e.row,
+          animated: e.animated,
+        })),
+        cells,
+        pulse: !compare && view.hasFeedback,
+      };
+    },
+
+    statusView(cursor, stepIdx, showReduction) {
+      return api.stepView(mode, trace, cursor, stepIdx, showReduction, false);
+    },
+
+    focusCol(stepIdx) {
+      return stepIdx >= 0 && stepIdx < trace.length ? trace[stepIdx].index : -1;
+    },
+
+    init(ctx) {
+      const editor = ctx.find(".knot-input");
+      const periodField = ctx.find(".knot-period");
+      const preset = ctx.find(".knot-example");
+      function configure() {
+        const check = api.validate(editor.value, periodField.value);
+        editor.setAttribute("aria-invalid", String(!check.validInput));
+        periodField.max = Math.max(1, editor.value.length);
+        periodField.setAttribute("aria-invalid", String(!check.validPeriod));
+        if (!check.valid) {
+          ctx.setValid(false, check.error);
+          return;
+        }
+        const unchanged = input === editor.value && period === check.period;
+        api.setModel(editor.value, check.period)();
+        if (unchanged) ctx.setValid(true);
+      }
+      onPresetPicked(api, preset, (ex) => {
+        editor.value = ex.input;
+        periodField.value = ex.period;
+        configure();
+      });
+      for (const field of [editor, periodField]) {
+        field.addEventListener("input", () => {
+          preset.value = "";
+          configure();
+        });
+      }
+      api.subscribe((model) => () => {
+        input = model.input;
+        period = model.period;
+        trace = api.trace(mode, input, period);
+        editor.value = input;
+        editor.setAttribute("aria-invalid", "false");
+        periodField.max = Math.max(1, input.length);
+        periodField.value = period;
+        periodField.setAttribute("aria-invalid", "false");
+        preset.value = api.presetIndex(input, period);
+        ctx.setTotal(trace.length);
+        ctx.setValid(true);
+      })();
+    },
+  };
+}
+
+function tilerSpec(root, id, api) {
   let input = "";
   let syncedPeriod = 1;
   let result = { steps: [], found: false, truncated: false };
-  let cursor = 1;
-  let playing = false;
-  let timer = null;
-  let valid = true;
 
-  function cell(index, y, value, stateClass) {
-    return `<g class="knot-cell ${api.tone(value)} ${stateClass}" transform="translate(${x(index)} ${y})">
-      <rect x="-14" y="-14" width="28" height="28"/>
-      <text class="knot-value" y="1">${value}</text>
-      <text class="knot-index" y="24">${index}</text>
-    </g>`;
-  }
+  return {
+    diagramHeight: 226,
+    minCursor: 1,
+    instantPlayback: true,
+    speeds: [
+      ["0.5", "½×"],
+      ["1", "1×"],
+      ["2", "2×"],
+      ["4", "4×"],
+    ],
+    regionLabel: "Scrollable candidate diagram",
+    fieldsHtml: syncedFieldsHtml(
+      api,
+      id,
+      'Enumerates candidates from "roygbv" (up to 300 steps).',
+      false,
+    ),
+    labels: [
+      { name: "target", y: inputY },
+      { name: "cycled", y: resultY },
+      { name: "cand", y: aliasY },
+    ],
 
-  function render() {
-    const steps = result.steps;
-    const step = steps[cursor - 1];
-    const width = Math.max(1, input.length) * pitch;
-    grid.setAttribute("width", width);
-    grid.setAttribute("viewBox", `0 0 ${width} ${diagramHeight}`);
-    timeline.min = steps.length ? 1 : 0;
-    timeline.max = steps.length;
-    timeline.value = steps.length ? cursor : 0;
-    counter.value = `${steps.length ? cursor : 0} / ${steps.length}`;
-    button("play").textContent = playing ? "Pause" : "Play";
-    button("previous").disabled = !valid || cursor <= 1;
-    button("next").disabled = !valid || cursor >= steps.length;
-    button("reset").disabled = !valid || cursor <= 1;
+    buildScene(cursor) {
+      const step = result.steps[cursor - 1];
+      if (!step) return { width: pitch, cells: [] };
+      const checks = step.checks;
+      const mismatchIdx = step.matched ? -1 : checks.length - 1;
+      const cells = [
+        ...Array.from(input, (ch, i) => ({
+          index: i,
+          col: i,
+          y: inputY,
+          value: ch,
+          row: "input",
+          classes:
+            i < checks.length
+              ? checks[i].matched
+                ? "tiler-match"
+                : "tiler-mismatch"
+              : "tiler-unreached",
+        })),
+        ...Array.from(input, (_, i) =>
+          i < checks.length
+            ? {
+                index: i,
+                col: i,
+                y: resultY,
+                value: checks[i].tile,
+                row: "result",
+                classes: checks[i].matched ? "tiler-match" : "tiler-mismatch",
+              }
+            : {
+                index: i,
+                col: i,
+                y: resultY,
+                value: "·",
+                row: "result",
+                classes: "pending",
+              },
+        ),
+        ...Array.from(step.candidate, (ch, i) => ({
+          index: i,
+          col: i,
+          y: aliasY,
+          value: ch,
+          row: "alias",
+          classes: "tiler-seed",
+        })),
+      ];
+      return {
+        width: Math.max(1, input.length) * pitch,
+        highlights:
+          mismatchIdx >= 0
+            ? [{ col: mismatchIdx, height: resultY + 28, kind: "mismatch" }]
+            : [],
+        cells,
+      };
+    },
 
-    if (!step) {
-      grid.innerHTML = "";
-      equation.textContent = "";
-      return;
-    }
+    statusView(cursor) {
+      const steps = result.steps;
+      const step = steps[cursor - 1];
+      if (!step) return { activeRule: "", equation: "", status: "" };
+      const mismatchIdx = step.matched ? -1 : step.checks.length - 1;
+      const status = step.matched
+        ? `Match! "${step.candidate}" tiles "${input}".`
+        : cursor === steps.length && result.truncated
+          ? `Mismatch at index ${mismatchIdx}. Stopped after ${steps.length} candidates.`
+          : `Mismatch at index ${mismatchIdx}: '${step.checks[mismatchIdx].tile}' ≠ '${step.checks[mismatchIdx].target}'.`;
+      return {
+        activeRule: "",
+        equation: `candidate #${step.number} (length ${step.tileLength}): "${step.candidate}"`,
+        status,
+      };
+    },
 
-    const checks = step.checks;
-    const mismatchIdx = step.matched ? -1 : checks.length - 1;
-    const topCells = Array.from(input, (ch, i) => {
-      const state =
-        i < checks.length
-          ? checks[i].matched
-            ? "tiler-match"
-            : "tiler-mismatch"
-          : "tiler-unreached";
-      return cell(i, inputY, ch, state);
-    }).join("");
-    const candCells = Array.from(step.candidate, (ch, i) =>
-      cell(i, aliasY, ch, "tiler-seed"),
-    ).join("");
-    const cycledCells = Array.from(input, (_, i) => {
-      if (i < checks.length) {
-        const c = checks[i];
-        return cell(
-          i,
-          resultY,
-          c.tile,
-          c.matched ? "tiler-match" : "tiler-mismatch",
+    focusCol() {
+      return -1;
+    },
+
+    init(ctx) {
+      const editor = ctx.find(".knot-input");
+      const preset = ctx.find(".knot-example");
+      function configure() {
+        const nextPeriod = Math.max(
+          1,
+          Math.min(syncedPeriod, editor.value.length || 1),
         );
+        const check = api.validate(editor.value, String(nextPeriod));
+        editor.setAttribute("aria-invalid", String(!check.validInput));
+        if (!check.validInput) {
+          ctx.setValid(false, check.error);
+          return;
+        }
+        const unchanged = input === editor.value;
+        api.setModel(editor.value, check.period)();
+        if (unchanged) ctx.setValid(true);
       }
-      return cell(i, resultY, "·", "pending");
-    }).join("");
-    const colHighlight =
-      mismatchIdx >= 0
-        ? `<rect class="knot-column knot-column-mismatch" x="${x(mismatchIdx) - 18}" y="3" width="36" height="${resultY + 28}"/>`
-        : "";
-    grid.innerHTML = `${colHighlight}${topCells}${cycledCells}${candCells}`;
-    equation.textContent = `candidate #${step.number} (length ${step.tileLength}): "${step.candidate}"`;
-    if (step.matched) {
-      status.textContent = `Match! "${step.candidate}" tiles "${input}".`;
-    } else if (cursor === steps.length && result.truncated) {
-      status.textContent = `Mismatch at index ${mismatchIdx}. Stopped after ${steps.length} candidates.`;
-    } else {
-      const c = checks[mismatchIdx];
-      status.textContent = `Mismatch at index ${mismatchIdx}: '${c.tile}' ≠ '${c.target}'.`;
-    }
-  }
+      onPresetPicked(api, preset, (ex) => {
+        editor.value = ex.input;
+        syncedPeriod = ex.period;
+        configure();
+      });
+      editor.addEventListener("input", () => {
+        preset.value = "";
+        configure();
+      });
+      api.subscribe((model) => () => {
+        input = model.input;
+        syncedPeriod = model.period;
+        result = api.traceTiler(input);
+        editor.value = input;
+        editor.setAttribute("aria-invalid", "false");
+        preset.value = api.presetIndex(input, syncedPeriod);
+        ctx.setTotal(result.steps.length);
+        ctx.setValid(true);
+      })();
+    },
+  };
+}
 
-  function stop() {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-    playing = false;
-  }
+function fibsSpec(_root, _id, api) {
+  const count = 20;
+  const fibPitch = 48;
+  const trace = api.traceFibs(count);
 
-  function seek(next) {
-    stop();
-    cursor = Math.max(1, Math.min(next, result.steps.length));
-    render();
-  }
+  return {
+    diagramHeight: 226,
+    pitch: fibPitch,
+    cellHalfWidth: 18,
+    tokenRadius: 12,
+    regionLabel: "Scrollable Fibonacci diagram",
+    labels: [
+      { name: "fibs", y: inputY },
+      { name: "fibs", y: inputY + 15, sub: true },
+      { name: "fibs", y: resultY },
+      { name: "tail", y: aliasY },
+    ],
+    keyHtml:
+      '<div class="knot-key"><span>Same element of <code>fibs</code></span><span></span><span>Unevaluated ·</span></div>',
+    clauses: api.fibsClauses,
 
-  function tick() {
-    if (!playing || cursor >= result.steps.length) {
-      stop();
-      render();
-      return;
-    }
-    cursor += 1;
-    render();
-    if (cursor < result.steps.length) {
-      const speed = Number(find(".knot-speed select").value);
-      const delay = (motion.matches ? 240 : 110) / speed;
-      timer = setTimeout(tick, delay);
-    } else {
-      stop();
-      render();
-    }
-  }
+    buildScene(cursor, stepIdx, animating) {
+      const step = trace[stepIdx];
+      const column = step ? step.index : -1;
+      const values = trace.map((s, i) => (i < cursor ? String(s.value) : "·"));
+      const shares = [
+        ...values.map((val, i) => ({
+          fromCol: i,
+          fromY: resultY - 12,
+          toCol: i + 2,
+          toY: inputY + 12,
+          dxStart: 12,
+          dxEnd: 11,
+          revealed: val !== "·",
+          incoming: i + 2 === column,
+          outgoing: i === column && !animating,
+        })),
+        ...values.slice(1).map((val, j) => {
+          const i = j + 1;
+          return {
+            fromCol: i,
+            fromY: resultY + 12,
+            toCol: i + 1,
+            toY: aliasY - 12,
+            dxStart: 12,
+            dxEnd: 11,
+            revealed: val !== "·",
+            incoming: i + 1 === column,
+            outgoing: i === column && !animating,
+          };
+        }),
+      ];
+      const edges =
+        step && !step.isSeed
+          ? [
+              {
+                col: column,
+                from: inputY + radius + 2,
+                to: resultY - radius - 2,
+                value: step.left,
+                kind: "selected",
+                animated: true,
+              },
+              {
+                col: column,
+                from: aliasY - radius - 2,
+                to: resultY + radius + 3,
+                value: step.right,
+                kind: "selected",
+                animated: true,
+              },
+            ]
+          : [];
+      // Each value appears three times: as fibs (top, shifted 2), as the result
+      // row, and as tail fibs (bottom, shifted 1; fibs[0] has no tail slot).
+      const cells = values.flatMap((val, i) => [
+        {
+          index: i,
+          col: i + 2,
+          y: inputY,
+          value: val,
+          active: i + 2 === column,
+          row: "alias",
+        },
+        {
+          index: i,
+          col: i,
+          y: resultY,
+          value: val,
+          active: i === column,
+          row: "result",
+        },
+        ...(i >= 1
+          ? [
+              {
+                index: i - 1,
+                col: i + 1,
+                y: aliasY,
+                value: val,
+                active: i + 1 === column,
+                row: "alias",
+              },
+            ]
+          : []),
+      ]);
+      return {
+        width: (count + 2) * fibPitch,
+        highlights: column >= 0 ? [{ col: column }] : [],
+        shares,
+        edges,
+        cells,
+        pulse: !!step && !step.isSeed,
+      };
+    },
 
-  function toggle() {
-    if (playing) {
-      stop();
-      render();
-    } else if (result.steps.length > 0) {
-      if (cursor >= result.steps.length) cursor = 1;
-      playing = true;
-      render();
-      const speed = Number(find(".knot-speed select").value);
-      timer = setTimeout(tick, (motion.matches ? 240 : 110) / speed);
-    }
-  }
+    statusView(_cursor, stepIdx, showReduction) {
+      const step = trace[stepIdx];
+      return {
+        activeRule: showReduction && step ? step.rule : "",
+        equation: showReduction && step ? step.equation : "",
+        status: step ? step.status : "Ready to evaluate.",
+      };
+    },
 
-  button("play").addEventListener("click", toggle);
-  button("previous").addEventListener("click", () => seek(cursor - 1));
-  button("next").addEventListener("click", () => seek(cursor + 1));
-  button("reset").addEventListener("click", () => seek(1));
-  timeline.addEventListener("input", () => seek(Number(timeline.value)));
-  scroller.addEventListener("keydown", (event) => {
-    const actions = {
-      ArrowLeft: () => seek(cursor - 1),
-      ArrowRight: () => seek(cursor + 1),
-      Home: () => seek(1),
-      End: () => seek(result.steps.length),
-      " ": toggle,
-    };
-    if (
-      !valid ||
-      !Object.hasOwn(actions, event.key) ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey
-    )
-      return;
-    event.preventDefault();
-    actions[event.key]();
-  });
+    focusCol(stepIdx) {
+      return stepIdx >= 0 && stepIdx < trace.length ? trace[stepIdx].index : -1;
+    },
 
-  function configure() {
-    const nextPeriod = Math.max(
-      1,
-      Math.min(syncedPeriod, editor.value.length || 1),
-    );
-    const check = api.validate(editor.value, String(nextPeriod));
-    editor.setAttribute("aria-invalid", String(!check.validInput));
-    valid = check.validInput;
-    if (!valid) {
-      stop();
-      status.textContent = check.error;
-      button("play").disabled = true;
-      button("next").disabled = true;
-      timeline.disabled = true;
-      return;
-    }
-    const unchanged = input === editor.value;
-    api.setModel(editor.value, check.period)();
-    if (unchanged) {
-      button("play").disabled = false;
-      timeline.disabled = false;
-      seek(1);
-    }
-  }
-
-  preset.addEventListener("change", () => {
-    if (preset.value === "") return;
-    const ex = api.examples[Number(preset.value)];
-    if (!ex) return;
-    editor.value = ex.input;
-    syncedPeriod = ex.period;
-    configure();
-  });
-  editor.addEventListener("input", () => {
-    preset.value = "";
-    configure();
-  });
-
-  api.subscribe((model) => () => {
-    valid = true;
-    input = model.input;
-    syncedPeriod = model.period;
-    result = api.traceTiler(input);
-    editor.value = input;
-    editor.setAttribute("aria-invalid", "false");
-    preset.value = api.presetIndex(input, syncedPeriod);
-    button("play").disabled = false;
-    timeline.disabled = false;
-    seek(1);
-  })();
+    init(ctx) {
+      ctx.setTotal(trace.length);
+      ctx.setValid(true);
+    },
+  };
 }

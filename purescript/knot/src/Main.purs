@@ -13,6 +13,7 @@ import Data.String.CodeUnits as StringCU
 import Data.Traversable (sequence, traverse)
 import Effect (Effect)
 import Effect.Class (class MonadEffect, liftEffect)
+import Fibs (FibStep, fibsClauses, traceFibs)
 import Foreign as Foreign
 import Knot
   ( Clause
@@ -91,6 +92,8 @@ type WidgetAPI =
   { maxInputLength :: Int
   , examples :: Array Example
   , clausesFor :: String -> Array Clause
+  , fibsClauses :: Array Clause
+  , traceFibs :: Int -> Array FibStep
   , tone :: String -> String
   , trace :: Fn3 String String Int (Array Reduction)
   , traceTiler :: String -> TilerResult
@@ -115,6 +118,8 @@ main = do
     { maxInputLength
     , examples
     , clausesFor: clausesFor <<< parseMode
+    , fibsClauses
+    , traceFibs
     , tone
     , trace: mkFn3 trace
     , traceTiler

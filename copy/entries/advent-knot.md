@@ -18,6 +18,7 @@ Writing tools (all figures share a synced Example/Input/Period store):
     ::::: {#some-id .knot-figure .knot-compare}    Shifted-input comparison mode
     ::::: {#some-id .knot-figure .knot-backfill}   Backfill-only mode (2-line pick)
     ::::: {#some-id .knot-figure .knot-tiler}      Brute-force findTilerWild enumerator
+    ::::: {#some-id .knot-figure .knot-fibs}       Fibonacci knot-tying animation
 
   Prose links that load an input/period into all figures:
     [`ab??????` at period 1](?input=ab??????&period=1){.loadknot}
@@ -31,8 +32,8 @@ Writing tools (all figures share a synced Example/Input/Period store):
     - Color tones in CSS: ?, !, r, g, y, b (other letters/digits render neutral).
 -->
 
-It is once again *[Advent of Code][aoc2026]* season, and the 2026 year is in
-full swing!
+It is once again *[Advent of Code][aoc2026]* season! And the 2026 year just
+wrapped up.
 
 [aoc2026]: https://adventofcode.com/2026
 
@@ -140,28 +141,31 @@ Another Way
 -----------
 
 Well, one bad path from before gives us a hint: why try out anything that
-doesn't already match a prefix of the target? In fact, why not just only try
-out things that we know are prefixes? Then it is just a "shortest prefix that
-tiles the string" thing.
+doesn't already match a prefix of the target? So, why not use the prefix as the
+starting point of our comparison?
+
+We are really checking periodicity, we only need to compare the string
+against its lagged self.  If lagging the string by `3` gives you an equal
+string, then the string repeats with period `3`.
 
 For example, for `rgbrgbr`, we can try prefixes of 1, 2, 3...
 
 ```haskell
-rgbrgbr
-rrrrrrr
-^
+r|gbrgbr    <- original string
+ |rgbrgbr   <- lagged string dt=1
+ |^xxxxx    <- fail
 
-rgbrgbr
-rgrgrgr
-^^xxxxx
+rg|brgbr    <- original string
+  |rgbrgbr  <- lagged string dt=2
+  |^xxxx    <- fail
 
-rgbrgbr
-rgbrgbr
-^^^....
+rgb|rgbr    <- original string
+   |rgbrgbr <- lagged string dt=3
+   |^^^^    <- success!
 ```
 
-So we can just iterate over every prefix and see if its cycling equals the
-target string. We can use `inits xs` and `tails xs` to check each prefix and
+So we can just iterate over every suffix and see if it equals the target
+string. We can use `inits xs` and `tails xs` to check each prefix and
 suffix in order:
 
 ```haskell
@@ -170,16 +174,22 @@ ghci> splits "rgbrg"
 [("","rgbrg"),("r","gbrg"),("rg","brg"),("rgb","br"),("rgbr","r"),("rgbrg","")]
 ```
 
-So, we'll just search over each split until the first time the prefix can tile
-the suffix.
+So, we'll just search over each split until the first time lagged `tails xs` is
+a prefix of the original string.
 
 ```haskell
 findPrefix :: String -> String
 findPrefix str =
-    maybe str fst
-  . listToMaybe
-  . filter (uncurry isPrefixOf)
-  $ zip (inits xs) (tails xs)
+      maybe str fst
+    . listToMaybe
+    . filter (uncurry goodPrefix)
+    . drop 1
+    $ zip (inits str) (tails str)
+
+goodPrefix :: String -> String -> Bool
+goodPrefix prefix suffix = suffix `isPrefixOf` res
+  where
+    res = prefix ++ suffix  -- the original string
 ```
 
 We can expand this to our wildcard version...
@@ -189,85 +199,121 @@ findPrefixWild :: String -> String
 findPrefixWild str =
       maybe str fst
     . listToMaybe
-    . filter (uncurry compatible)
+    . filter (uncurry goodPrefixWild)
     . drop 1
     $ zip (inits str) (tails str)
+
+goodPrefixWild :: String -> String -> Bool
+goodPrefixWild prefix suffix = and $ zipWith match suffix res
   where
-    compatible _ suffix = and $ zipWith match suffix str
+    res = prefix ++ suffix
     match '?' _ = True    -- either side is a wildcard
     match _ '?' = True
     match a b   = a == b  -- both fixed, must match
 ```
 
-However...this cannot work. Do you see why?
+However...this cannot work. Do you see why? Try loading `b?bgb?br` at prefix 2
+there and see:
 
 ::::: {#knot-shift .knot-figure .knot-compare}
 At period 3, every pair passes the wildcard check. The last pair is the
 `b` at index 11 and the `?` at index 8.
 :::::
 
-In our new method, we assumed that any `?` in a prefix can be interpreted as a
-wildcard whenever it repeats. However! The problem requires _concrete_
-answers. And so each `?` in a prefix must be concretized in a consistent way.
-For `?rg` in prefix 1, we cannot instantiate `?` as both `r` and `g`, so the
-shortest prefix size is 3, the entire string itself. Every time a `?` in a
-prefix repeats, it has to always be instantiated as the same color.
+```haskell
+b?|bgb?bgbr
+   b?bgb?bgbr
+   ^^^^^?
+```
+
+The new method s too lenient: it cannot know that `r` and `?` is incompatible
+with `?` and `g` in its previous cycle.
 
 Tying the Knot
 --------------
 
-One thing wecan do is 
+What we really want to do is to "fill in" the `?`s with what they were filled
+in the last time they were encountered. Here, `G` will represent the filled in
+versions.
 
-What if, when we get to index 11, we compare against the `y` we *already
-filled in* at index 8? For any `?` in the suffix, we want to take the
-character three places back in the *backfilled* string. Of course, that's
-the very string we're trying to build. In Haskell we can go ahead and write
-that down.
+```haskell
+b?|bgbGbr
+   b?bgbGbr
+   ^^^^^x
+```
 
-~~~haskell
-match r p = r == '?' || p == '?' || r == p
+After seeing `g`/`?`, the next time we hit a `?`, we can fill it in with the
+letter from two characters back (lag dt=2)
 
-goodPrefix prefix suffix = and (zipWith match suffix res)
+This interplay is a little interesting...as we unfold, we fill in, and as we
+see future `?`s, we fill in based on the values we filled in recently....
+
+This is how the `fibs = 1 : 1 : zipWith (+) fibs (tail fibs)` trick works:
+
+```haskell
+ghci> let fibs = 1 : 1 : zipWith (+) fibs (tail fibs)
+ghci> take 10 fibs
+[1,1,2,3,5,8,13,21,34,55]
+```
+
+We can visualize this by imagining the zip of fibs against two aliases of
+itself:
+
+::::: {#knot-fibs .knot-figure .knot-fibs}
+`fibs = 1 : 1 : zipWith (+) fibs (tail fibs)`: each new element reads one step back (`tail fibs`) and two steps back (`fibs`).
+:::::
+
+So, this is a clear pattern for us to follow: we can refer to the previously
+generated elements as we generate new ones and use our previously computed
+values by using `zip` against self-lagged versions.
+
+### Circling the Solution
+
+So our case here is perfect for knot-tying while unfolding the list, generating
+new items by zipping with yourself:
+
+```haskell
+goodPrefixKnot :: String -> String -> Bool
+goodPrefixKnot prefix suffix = and $ zipWith match suffix res
   where
+    -- zip the pick with the lagged self
     res = prefix ++ zipWith pick suffix res
-    pick '?' p = p
-    pick r   _ = r
-~~~
+    pick '?' p = p  -- use the lagged picked version
+    pick r   _ = r .-- otherwise keep as-is
 
-For period 3, we get `prefix` and `suffix` from `splitAt 3`. The first
-`pick` reads `res[0]` and writes `res[3]`, because its result comes
-*after* the prefix. The other `zipWith` lines up the same arguments to
-check that they're compatible.
+match :: Char -> Char -> Char
+match '?' _ = True    -- either side is a wildcard
+match _ '?' = True
+match a b   = a == b  -- both fixed, must match
+```
 
 ::::: {#knot-backfill .knot-figure .knot-backfill}
 Follow the `y` from index 5 to index 8. The second `zipWith` checks it
 against the `b` at index 11.
 :::::
 
-The two rows labeled `res` are two appearances of the same list. Start
-with the `y` in the middle row at index 5 and follow the purple line down
-to its other appearance. It's now directly below the `?` at index 8,
-ready for `pick` to bring it back up. At index 11 we make the same trip
-from index 8, and there's our `y` again. We didn't have to go back and
-change the `?` in the prefix. Each position only needs to pass along what
-we've learned so far.
+Try the `b?bgb?br` example above!
 
-This is where drawing it surprised me. Look at the last column. I had
-drawn the `b` at the top and the `y` at the bottom to show what goes
-into `pick`. Those are *also* the two things I need for the compatibility
-check! So what if `pick 'b' 'y'` gave us a `!` right there in the list?
+We can actually simplify this a little more...if you play around with the
+runner above, you can see that `pick` has enough information to declare the
+mismatch immediately. We can substitute a sentinel value like `!` and our final
+check is if any conflict markers `!` exist:
 
 ~~~haskell
-goodPrefix :: String -> String -> Bool
-goodPrefix prefix suffix = '!' `notElem` res
+goodPrefixFinal :: String -> String -> Bool
+goodPrefixFinal prefix suffix = '!' `notElem` res
   where
-    res = prefix ++ zipWith pick suffix res   -- recursively refer it itself
-    pick '?' p = p -- backfill please
+    -- zip the pick with the lagged self
+    res = prefix ++ zipWith pick suffix res
+    pick '?' p = p -- use the lagged pick version
     pick r p
       | r == p = r -- consistent
-      | p == '?' = r -- nothing to conflic with
+      | p == '?' = r -- nothing to conflict with
       | otherwise = '!' -- conflict
 ~~~
+
+Because of short-circuiting, this still quits as soon as we find the first
+conflict.
 
 ::::: {#knot-fused .knot-figure}
 At index 11, the `b` and the `y` together produce a `!` in `res`.
@@ -279,43 +325,7 @@ res shifted    ?g?rgyrgyrg!
 ~~~
 :::::
 
-And that's the whole check. The `!` has taken the place of the separate
-comparison, and `notElem` only demands characters up through the first
-`!` it finds. You can see that more clearly with `ab??????` and period 1
-below. The figures show what the scan produces one character at a time.
-They don't trace GHC's thunks.
+Try something like `ab??????` and other interesting examples...try to break it!
 
-The Prefix as a Delay
----------------------
-
-So why does any of this work? If you follow the arrows starting at a cell
-in `res` and trace where its value came from, every trip through the
-feedback takes you *three indices to the left*. Eventually you get to the
-prefix, where the values are already given. There's a circle in the
-definition, but there isn't one in the dependency chain for any element.
-
-We can pull that little pattern out of the puzzle. For a seed of length
-*k*, the definition
-
-~~~haskell
-res = seed ++ zipWith f input res
-~~~
-
-gives us `res[i] = f input[i-k] res[i-k]` after the seed. The seed is a
-delay of *k* positions in a feedback loop. With `seed = [0]` and
-`f = (+)`, you get a running sum. With a longer seed, you get a separate
-recurrence for each residue class modulo *k*. Take the seed away, and a
-function that needs its feedback would ask for the very element it's
-trying to produce.
-
-::::: {#knot-playground .knot-figure .knot-playground}
-Try `ab??????` at period 1 to see the early stop, or `???r???r???b` at
-period 4 to follow a longer chain.
-:::::
-
-With the diagram focused, use Left/Right to step, Home/End to jump, or
-Space to play and pause.
-
-Anyway, I started drawing this because I wanted to see where the
-backfilled characters came from. It was fun to get a smaller Haskell
-program out of the picture, too.
+Is there a take-away? If you want to generate something that refers to earlier
+versions of itself, reach for `zipWith` and some `drop`/`tails` delay!

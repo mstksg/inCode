@@ -99,14 +99,16 @@ const article = readFileSync(
   new URL("../../../copy/entries/advent-knot.md", import.meta.url),
   "utf8",
 );
-const definition = article.match(/~~~haskell\n(goodPrefix ::[\s\S]+?)\n~~~/)[1];
+const definition = article.match(
+  /~~~haskell\n(goodPrefixFinal ::[\s\S]+?)\n~~~/,
+)[1];
 const recursiveList = definition
   .replace(
-    "goodPrefix :: String -> String -> Bool",
+    "goodPrefixFinal :: String -> String -> Bool",
     "result :: String -> String -> String",
   )
   .replace(
-    "goodPrefix prefix suffix = '!' `notElem` res",
+    "goodPrefixFinal prefix suffix = '!' `notElem` res",
     "result prefix suffix = res",
   );
 const temporary = mkdtempSync(join(tmpdir(), "knot-model-"));
@@ -123,7 +125,7 @@ main = interact (unlines . map check . lines)
       [k, input] ->
         let (prefix, suffix) = splitAt (read k) input
             (before, after) = break (== '!') (result prefix suffix)
-        in show (goodPrefix prefix suffix) ++ " " ++ before ++ take 1 after
+        in show (goodPrefixFinal prefix suffix) ++ " " ++ before ++ take 1 after
       _ -> error "invalid test input"
 `,
   );
