@@ -1,7 +1,7 @@
 ---
 title: "Shift-Register Tape Scans: Tying the Knot on Advent of Code (Interactive)"
 categories: Haskell
-tags: advent of code, laziness
+tags: advent of code, laziness, interactive
 create-time: 2026/12/05 12:00:00
 date: 2026/12/15 14:30:58
 series: Advent of Code

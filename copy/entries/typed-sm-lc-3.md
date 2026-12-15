@@ -2,7 +2,7 @@
 title: "Extreme Haskell: Typed State Machines with Typed Lambda Calculus (Part 3)"
 categories: Haskell
 series: "Extreme Haskell: Typed State Machines with Typed Lambda Calculus"
-tags: functional programming, dependent types, haskell, singletons, types
+tags: functional programming, dependent types, haskell, singletons, types, interactive
 create-time: 2026/02/07 12:32:55
 identifier: typed-sm-lc-3
 slug: extreme-haskell-typed-state-machines-javascript-compiler

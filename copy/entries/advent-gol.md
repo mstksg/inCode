@@ -1,7 +1,7 @@
 ---
 title: "Breaking a Degenerate Hyper-Dimensional Game of Life"
 categories: Haskell
-tags: advent of code, math, cellular automata
+tags: advent of code, math, cellular automata, interactive
 create-time: 2021/01/07 21:32:49
 date: 2021/02/11 10:45:30
 series: Advent of Code
