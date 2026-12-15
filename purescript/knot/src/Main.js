@@ -22,6 +22,17 @@ export const mountFigures = (api) => () => {
       mountDiagram(root, index, api, build(root, api));
     });
     api.onReady();
+    // Capture phase, so it runs whether or not the link's own handler loads
+    // anything new.
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.target.closest && event.target.closest("a.loadknot")) {
+          flashFigures();
+        }
+      },
+      true,
+    );
   };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mount, { once: true });
@@ -458,7 +469,20 @@ function syncedFieldsHtml(api, withPeriod) {
 function onPresetPicked(api, preset, load) {
   preset.addEventListener("change", () => {
     const ex = preset.value === "" ? null : api.examples[Number(preset.value)];
-    if (ex) load(ex);
+    if (ex) {
+      load(ex);
+      flashFigures();
+    }
+  });
+}
+
+// Briefly highlights every synced figure after a new input is loaded in.
+function flashFigures() {
+  document.querySelectorAll(".knot-figure").forEach((root) => {
+    if (!root.querySelector(".knot-fields")) return;
+    root.classList.remove("knot-loaded");
+    void root.offsetWidth; // restart the animation
+    root.classList.add("knot-loaded");
   });
 }
 

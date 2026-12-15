@@ -257,6 +257,13 @@
   [aria-invalid="true"] {
     border-color: var(--error);
   }
+  &.knot-loaded .knot-diagram,
+  &.knot-loaded .knot-fields input {
+    animation: knot-loaded 0.9s ease-out;
+  }
+  &.knot-loaded {
+    animation: knot-loaded-frame 0.9s ease-out;
+  }
   .knot-input {
     width: 11rem;
     max-width: 55vw;
@@ -376,5 +383,16 @@
     color: var(--highlight-ink);
     background: var(--highlight);
     box-shadow: inset 3px 0 var(--frame);
+  }
+}
+
+@keyframes knot-loaded {
+  from {
+    background-color: var(--highlight);
+  }
+}
+@keyframes knot-loaded-frame {
+  from {
+    box-shadow: 0 0 0 3px var(--highlight);
   }
 }

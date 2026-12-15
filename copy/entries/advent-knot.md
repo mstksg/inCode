@@ -135,7 +135,7 @@ suffix in order:
 ```haskell
 ghci> splits xs = zip (inits xs) (tails xs)
 ghci> splits "rgbrg"
-[("","rgbrg"),("r","gbrg"),("rg","brg"),("rgb","br"),("rgbr","r"),("rgbrg","")]
+[("","rgbrg"),("r","gbrg"),("rg","brg"),("rgb","rg"),("rgbr","g"),("rgbrg","")]
 ```
 
 So, we'll just search over each split until the first time lagged `tails xs`
