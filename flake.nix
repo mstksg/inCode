@@ -71,7 +71,7 @@
             '';
             buildPhase = ''
               export XDG_CACHE_HOME=$(mktemp -d)
-              ${haskell}/bin/inCode-build build +RTS -M10g -RTS
+              ${haskell}/bin/inCode-build build +RTS -N4 -M10g -RTS
             '';
             installPhase = ''
               mkdir -p "$out/dist"
