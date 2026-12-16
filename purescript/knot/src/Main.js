@@ -58,6 +58,9 @@ function mountDiagram(root, id, api, spec) {
     const capped = c > hi ? hi : c;
     return capped < lo ? lo : capped;
   };
+  // Where Reset, a new input, and replaying land: past any seeding steps.
+  const start = () =>
+    clamp(spec.startCursor ? spec.startCursor() : minCursor, minCursor, total);
   const format = spec.formatCursor || String;
   const linearScale = (extent) => ({
     max: extent,
@@ -252,7 +255,7 @@ function mountDiagram(root, id, api, spec) {
     button("previous").disabled =
       !valid || (cursor <= minCursor && pending < 0);
     button("next").disabled = !valid || cursor >= total;
-    button("reset").disabled = !valid || (cursor <= minCursor && pending < 0);
+    button("reset").disabled = !valid || (cursor === start() && pending < 0);
     for (const line of ruleLines) {
       const active =
         view.activeRule !== "" && line.dataset.rule === view.activeRule;
@@ -261,7 +264,8 @@ function mountDiagram(root, id, api, spec) {
       else line.removeAttribute("aria-current");
     }
     equation.textContent = view.equation;
-    if (pending !== stepIdx && status.textContent !== view.status) {
+    const animatingThis = pending >= 0 && pending === stepIdx;
+    if (!animatingThis && status.textContent !== view.status) {
       status.textContent = view.status;
     }
     showOutcome(currentOutcome());
@@ -438,8 +442,8 @@ function mountDiagram(root, id, api, spec) {
 
   function toggle() {
     if (playing) seek(cursor);
-    else if (total > minCursor) {
-      seek(cursor >= total ? minCursor : cursor);
+    else if (total > start()) {
+      seek(cursor >= total ? start() : cursor);
       playing = true;
       animateStep(1);
     }
@@ -448,7 +452,7 @@ function mountDiagram(root, id, api, spec) {
   button("play").addEventListener("click", toggle);
   button("previous").addEventListener("click", () => stepBy(-1));
   button("next").addEventListener("click", () => stepBy(1));
-  button("reset").addEventListener("click", () => seek(minCursor));
+  button("reset").addEventListener("click", () => seek(start()));
   button("end").addEventListener("click", () => seek(total));
   timeline.addEventListener("input", () =>
     seek(scale.fromPosition(Number(timeline.value))),
@@ -457,7 +461,7 @@ function mountDiagram(root, id, api, spec) {
     const actions = {
       ArrowLeft: () => stepBy(-1),
       ArrowRight: () => stepBy(1),
-      Home: () => seek(minCursor),
+      Home: () => seek(start()),
       End: () => seek(total),
       " ": toggle,
     };
@@ -509,7 +513,7 @@ function mountDiagram(root, id, api, spec) {
       } else {
         button("play").disabled = false;
         timeline.disabled = false;
-        seek(minCursor);
+        seek(start());
       }
     },
     seek,
@@ -576,6 +580,7 @@ function figureSpec(root, api) {
     diagramHeight: compare ? 143 : 226,
     regionLabel: "Scrollable list diagram",
     endLabel: "Jump to conflict",
+    startCursor: () => (compare ? period : 0),
     outcome,
     fieldsHtml: syncedFieldsHtml(api, true),
     labels: compare
@@ -1004,6 +1009,7 @@ function fibsSpec(_root, api) {
   const trace = api.traceFibs(count);
 
   return {
+    startCursor: () => 2,
     diagramHeight: 226,
     pitch: fibPitch,
     cellHalfWidth: 18,

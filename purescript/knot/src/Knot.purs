@@ -424,9 +424,7 @@ statusMessage mode traceLength cursor = case _ of
     "Index " <> show step.index <> ": " <> body step.kind
   where
   body = case _ of
-    PrefixStep -> case mode of
-      Compare -> "Nothing to compare"
-      _ -> "Prefix"
+    PrefixStep -> "Seed"
     FeedbackStep s
       | s.outcome == ConflictOutcome -> "Conflict, short-circuit"
       | cursor == traceLength -> "All passed"
