@@ -41,6 +41,12 @@ export const mountFigures = (api) => () => {
   }
 };
 
+const verdictLabels = {
+  success: "Passed",
+  failure: "Failed",
+  suspect: "False positive",
+};
+
 function mountDiagram(root, id, api, spec) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const colPitch = spec.pitch || pitch;
@@ -104,11 +110,7 @@ function mountDiagram(root, id, api, spec) {
       </div>
     </div>
     <div class="knot-description">
-      <div><code class="knot-reduction"></code><div class="knot-status-row">
-        <span class="knot-verdict" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9"/>
-          <path class="knot-verdict-success" pathLength="1" d="M 5.5 10.5 L 8.7 13.5 L 14.5 6.8"/>
-          <path class="knot-verdict-failure" pathLength="1" d="M 6.5 6.5 L 13.5 13.5 M 13.5 6.5 L 6.5 13.5"/></svg><span class="knot-verdict-doubt" aria-hidden="true">?</span></span>
-        <p class="knot-status" role="status"></p></div></div>
+      <div><code class="knot-reduction"></code><p class="knot-status" role="status"></p></div>
       ${
         spec.clauses && spec.clauses.length
           ? `<pre class="knot-code"><code>${spec.clauses
@@ -131,7 +133,6 @@ function mountDiagram(root, id, api, spec) {
   const counter = find(".knot-timeline output");
   const status = find(".knot-status");
   const equation = find(".knot-reduction");
-  const verdict = find(".knot-verdict");
   let shownOutcome = "";
   const button = (action) => find(`[data-action="${action}"]`);
   const ruleLines = root.querySelectorAll("[data-rule]");
@@ -204,6 +205,9 @@ function mountDiagram(root, id, api, spec) {
           .join("")
       : "";
     const cells = (scene.cells || []).map(renderCell).join("");
+    const outcome = currentOutcome();
+    const verdict =
+      outcome && scene.verdictAt ? renderVerdict(outcome, scene.verdictAt) : "";
 
     grid.innerHTML = `
       <defs>${["selected", "conflicting", "comparison"]
@@ -217,7 +221,7 @@ function mountDiagram(root, id, api, spec) {
       <marker id="knot-share-${id}" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto" markerUnits="userSpaceOnUse">
         <path class="knot-share-head" d="M 0 0 L 6 3 L 0 6 Z"/>
       </marker></defs>
-      ${highlights}${shares}${edges}${cells}
+      ${highlights}${shares}${edges}${cells}${verdict}
       ${animating && scene.pulse ? '<circle class="knot-feedback-pulse" r="4"/>' : ""}
       ${tokens}`;
     return animatedEdges;
@@ -260,28 +264,41 @@ function mountDiagram(root, id, api, spec) {
     if (pending !== stepIdx && status.textContent !== view.status) {
       status.textContent = view.status;
     }
-    showOutcome(
-      valid && total && cursor >= total && spec.outcome ? spec.outcome() : "",
-    );
+    showOutcome(currentOutcome());
   }
 
   // "success" / "failure" / "suspect" (a false positive) once evaluation
-  // finishes; animates on arrival.
-  const verdictLabels = {
-    success: "Passed",
-    failure: "Failed",
-    suspect: "False positive",
-  };
+  // finishes. The badge is redrawn, and so re-animates, with the scene.
+  function currentOutcome() {
+    return valid && total && cursor >= total && spec.outcome
+      ? spec.outcome()
+      : "";
+  }
+
+  function renderVerdict(outcome, at) {
+    const x = colX(at.col) - colPitch / 2 + 16;
+    return `<g class="knot-verdict ${outcome}" transform="translate(${x} ${at.y})" role="img" aria-label="${verdictLabels[outcome]}">
+      <title>${verdictLabels[outcome]}</title>
+      <g class="knot-verdict-pop">
+        <g transform="scale(1.2) translate(-10 -10)">
+          <circle cx="10" cy="10" r="9"/>
+          ${
+            outcome === "failure"
+              ? '<path pathLength="1" d="M 6.5 6.5 L 13.5 13.5 M 13.5 6.5 L 6.5 13.5"/>'
+              : '<path pathLength="1" d="M 5.5 10.5 L 8.7 13.5 L 14.5 6.8"/>'
+          }
+        </g>
+        ${outcome === "suspect" ? '<text class="knot-verdict-doubt" x="14" y="6">?</text>' : ""}
+      </g>
+    </g>`;
+  }
+
   function showOutcome(outcome) {
     if (outcome === shownOutcome) return;
     shownOutcome = outcome;
-    verdict.hidden = !outcome;
     root.classList.remove("knot-success", "knot-failure", "knot-suspect");
     if (!outcome) return;
-    verdict.className = `knot-verdict ${outcome}`;
-    verdict.title = verdictLabels[outcome];
-    verdict.setAttribute("aria-label", verdictLabels[outcome]);
-    void root.offsetWidth; // restart the animations
+    void root.offsetWidth; // restart the glow
     root.classList.add(`knot-${outcome}`);
   }
 
@@ -545,9 +562,21 @@ function figureSpec(root, api) {
   let period = 1;
   let trace = [];
 
+  // The trace stops at the first conflict. The lenient comparison can pass
+  // where the exact (fused) check conflicts: a false positive.
+  function outcome() {
+    const conflicts = (t) => t.length > 0 && t[t.length - 1].conflict;
+    if (conflicts(trace)) return "failure";
+    return compare && conflicts(api.trace("fused", input, period))
+      ? "suspect"
+      : "success";
+  }
+
   return {
     diagramHeight: compare ? 143 : 226,
     regionLabel: "Scrollable list diagram",
+    endLabel: "Jump to conflict",
+    outcome,
     fieldsHtml: syncedFieldsHtml(api, true),
     labels: compare
       ? [
@@ -639,21 +668,22 @@ function figureSpec(root, api) {
         })),
         cells,
         pulse: !compare && view.hasFeedback,
+        verdictAt: { col: input.length, y: compare ? inputY : resultY },
       };
     },
 
     statusView(cursor, stepIdx, showReduction) {
-      return api.stepView(mode, trace, cursor, stepIdx, showReduction, false);
-    },
-
-    // The trace stops at the first conflict. The lenient comparison can pass
-    // where the exact (fused) check conflicts: a false positive.
-    outcome() {
-      const conflicts = (t) => t.length > 0 && t[t.length - 1].conflict;
-      if (conflicts(trace)) return "failure";
-      return compare && conflicts(api.trace("fused", input, period))
-        ? "suspect"
-        : "success";
+      const view = api.stepView(
+        mode,
+        trace,
+        cursor,
+        stepIdx,
+        showReduction,
+        false,
+      );
+      return cursor >= trace.length && outcome() === "suspect"
+        ? { ...view, status: `${view.status}?` }
+        : view;
     },
 
     focusCol(stepIdx) {
@@ -698,7 +728,7 @@ function figureSpec(root, api) {
         periodField.value = period;
         periodField.setAttribute("aria-invalid", "false");
         preset.value = api.presetIndex(input, period);
-        ctx.setTotal(trace.length);
+        ctx.setTotal(trace.length, input.length);
         ctx.setValid(true);
       })();
     },
@@ -890,12 +920,13 @@ function tilerSpec(_root, api) {
         })),
       ];
       return {
-        width: Math.max(1, input.length) * pitch,
+        width: (Math.max(1, input.length) + 1) * pitch,
         highlights:
           mismatchIdx >= 0
             ? [{ col: mismatchIdx, height: resultY + 28, kind: "mismatch" }]
             : [],
         cells,
+        verdictAt: { col: input.length, y: resultY },
       };
     },
 

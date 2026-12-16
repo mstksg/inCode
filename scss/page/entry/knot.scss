@@ -401,37 +401,13 @@
     min-height: 1.5em;
     margin: 0;
   }
-  .knot-status-row {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
   .knot-verdict {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.1em;
-  }
-  .knot-verdict svg {
-    display: block;
-    width: 1.35em;
-    height: 1.35em;
+    color: var(--green);
     fill: none;
     stroke: currentColor;
     stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
-  }
-  .knot-verdict[hidden] {
-    display: none;
-  }
-  .knot-verdict-doubt {
-    font-weight: 700;
-    font-size: 1.2em;
-    line-height: 1;
-  }
-  .knot-verdict.success {
-    color: var(--green);
   }
   .knot-verdict.failure {
     color: var(--red);
@@ -439,37 +415,35 @@
   .knot-verdict.suspect {
     color: var(--yellow);
   }
-  .knot-verdict.failure .knot-verdict-success,
-  .knot-verdict:not(.failure) .knot-verdict-failure,
-  .knot-verdict:not(.suspect) .knot-verdict-doubt {
-    display: none;
-  }
   .knot-verdict circle {
+    fill: var(--panel);
     stroke-width: 1.6;
   }
   .knot-verdict path {
     stroke-dasharray: 1;
-  }
-  &.knot-success .knot-verdict,
-  &.knot-failure .knot-verdict,
-  &.knot-suspect .knot-verdict {
-    animation: knot-verdict-pop 0.35s ease-out;
-  }
-  &.knot-success .knot-verdict path,
-  &.knot-failure .knot-verdict path,
-  &.knot-suspect .knot-verdict path {
     animation: knot-verdict-draw 0.4s 0.15s ease-out backwards;
   }
+  .knot-verdict-pop {
+    transform-origin: 0 0;
+    animation: knot-verdict-pop 0.35s ease-out;
+  }
   // The doubt lands after the check has drawn in.
-  &.knot-suspect .knot-verdict-doubt {
+  .knot-verdict-doubt {
+    fill: currentColor;
+    stroke: none;
+    font:
+      700 17px system-ui,
+      sans-serif;
+    transform-box: fill-box;
+    transform-origin: center;
     animation: knot-verdict-pop 0.3s 0.55s ease-out backwards;
   }
   &.knot-success .knot-diagram {
     animation: knot-success-glow 1s ease-out;
   }
   @media (prefers-reduced-motion: reduce) {
-    .knot-verdict,
     .knot-verdict path,
+    .knot-verdict-pop,
     .knot-verdict-doubt,
     &.knot-success .knot-diagram {
       animation: none;
