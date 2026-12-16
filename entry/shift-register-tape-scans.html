@@ -1,0 +1,206 @@
+<!DOCTYPE HTML>
+<html><head><title>Shift-Register Tape Scans: Tying the Knot on Advent of Code (Interactive) · in Code</title><meta name="description" content="Weblog of Justin Le, covering various adventures in programming and explorations in the worlds of computation physics, and knowledge.
+"><meta http-equiv="Content-Type" content="text/html;charset=utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta name="flattr:id" content="3p9jqr"><meta property="og:site_name" content="in Code"><meta property="og:description" content="Advent of Code 2026 just wrapped up! Did you all have fun this year? For those unfamiliar, Advent of Code is an annual holiday-themed coding challenge with short whimsical coding puzzles that are often well-suited to Haskell, and are usually simple enough that people like to discuss and share and explore different and interesting ways to solve the same puzzle to see what we can learn together. I have have turned many of my solutions into many blog posts in the past, and I also publish my raw solutions in an Advent of Code Megarepo and write short bite-sized reflections every day, if you’d like to follow along. This year, Day 4’s (shortest repeating partial prefix) solution admitted a neat solution via knot-tying to zip a list with its own future self to build a chain that references itself. Knot-tying is maybe one of the more “mystical” (or “wat”-inducing) techniques you encounter when learning Haskell, but it is a actually a pretty common technique used to implement So, I’ll explain a solution here, and also present some interactive visualizations and animations to try to help explain it all in an intuitive way."><meta property="og:type" content="article"><meta property="og:title" content="Shift-Register Tape Scans: Tying the Knot on Advent of Code (Interactive)"><meta property="og:image" content="https://blog.jle.im/img/site_logo.jpg"><meta property="og:locale" content="en_US"><meta property="og:url" content="https://blog.jle.im/entry/shift-register-tape-scans.html"><meta name="twitter:card" content="summary"><meta name="twitter:creator:id" content="mstk"><link rel="author" href="https://plus.google.com/107705320197444500140"><link rel="alternate" type="application/rss+xml" title="in Code (RSS Feed)" href="http://feeds.feedburner.com/incodeblog"><link rel="canonical" href="https://blog.jle.im/entry/shift-register-tape-scans.html"><link href="https://blog.jle.im/favicon.ico" rel="shortcut icon"><link href="https://blog.jle.im/css/toast.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/font.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/main.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/page/entry.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/pygments.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/page/entry/knot.css" rel="stylesheet" type="text/css"><script type="text/javascript">var page_data = {};
+var disqus_shortname='incode';
+</script><script>(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+})(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+ga('create', 'UA-443711-8', 'jle.im');
+ga('send', 'pageview');
+</script><script id="MathJax-script" async="" src="https://cdn.jsdelivr.net/npm/mathjax@3.0.1/es5/tex-mml-chtml.js"></script><script type="text/javascript" src="//ajax.googleapis.com/ajax/libs/jquery/1.10.2/jquery.min.js"></script><script type="text/javascript" src="https://blog.jle.im/js/page/entry_toc.js"></script><script type="text/javascript" src="https://blog.jle.im/js/disqus_count.js"></script><script type="text/javascript" src="https://blog.jle.im/js/social.js"></script><script type="text/javascript" src="https://blog.jle.im/js/jquery/jquery.toc.js"></script><script type="text/javascript" src="https://blog.jle.im/purescript/entry.js"></script><script type="text/javascript" src="https://blog.jle.im/purescript/knot.js"></script></head><body><div id="fb-root"><script>(function(d, s, id) {
+ var js, fjs = d.getElementsByTagName(s)[0];
+ if (d.getElementById(id)) return;
+ js = d.createElement(s); js.id = id;
+ js.src = "//connect.facebook.net/en_US/all.js#xfbml=1&appId=641852699171929";
+ fjs.parentNode.insertBefore(js, fjs);
+}(document, 'script', 'facebook-jssdk'));
+</script></div><div id="header-container"><div id="navbar-container" class="tile"><nav id="navbar-content"><div class="nav-info"><h1 class="site-title"><a href="https://blog.jle.im/" class="nav-title">in Code</a></h1><span class="nav-author">Justin Le</span></div><ul class="nav-links"><li><a href="https://blog.jle.im/">home</a></li><li><a href="https://blog.jle.im/entries.html">archives</a></li><li><a href="https://cv.jle.im">cv</a></li><div class="clear"></div></ul></nav></div><div id="header-content"></div></div><div id="body-container" class="container"><div id="main-container" class="grid"><div class="entry-section unit span-grid" role="main"><article class="tile article"><header><h1 id="title">Shift-Register Tape Scans: Tying the Knot on Advent of Code (Interactive)</h1><p class="entry-info">by <a class="author" href="https://blog.jle.im/">Justin Le</a><span class="info-separator"> &diams; </span><time datetime="2026-12-15T14:30:58Z" pubdate="" class="pubdate">Tuesday December 15, 2026</time></p><p><span class="source-info"><a class="source-link" href="https://github.com/mstksg/inCode/tree/master/copy/entries/advent-knot.md">Source</a><span class="info-separator"> &diams; </span><a class="source-link" href="https://github.com/mstksg/inCode/tree/gh-pages/entry/shift-register-tape-scans.md">Markdown</a><span class="info-separator"> &diams; </span><a class="source-link" href="https://blog.jle.im/entry/shift-register-tape-scans.tex">LaTeX</a><span class="info-separator"> &diams; </span></span>Posted in <a href="https://blog.jle.im/entries/category/@haskell.html" class="tag-a-category" title="Functional, pure, non-strict, statically and strongly typed, natively
+compiled...really just the king of great languages.
+">Haskell</a><span class="info-separator"> &diams; </span><a class="comment-link" href="#disqus_thread">Comments</a></p></header><hr><aside class="contents-container"><h5 id="contents-header">Contents</h5><div id="toc"></div></aside><div class="main-content copy-content"><p><em><a href="https://adventofcode.com/2026">Advent of Code</a></em> 2026 just wrapped up! Did you all have fun this year?</p>
+<p>For those unfamiliar, Advent of Code is an annual holiday-themed coding challenge with short whimsical coding puzzles that are often well-suited to Haskell, and are usually simple enough that people like to discuss and share and explore different and interesting ways to solve the same puzzle to see what we can learn together.</p>
+<p>I have have turned many of my solutions <a href="https://blog.jle.im/entries/tagged/advent-of-code.html">into many blog posts</a> in the past, and I also publish my raw solutions in an <a href="https://github.com/mstksg/advent-of-code">Advent of Code Megarepo</a> and write short bite-sized <a href="https://github.com/mstksg/advent-of-code/wiki">reflections</a> every day, if you’d like to follow along.</p>
+<p>This year, <a href="https://github.com/mstksg/advent-of-code/blob/main/reflections/2026/day04.md">Day 4</a>’s (shortest repeating partial prefix) solution admitted a neat solution via knot-tying to zip a list with its own <em>future</em> self to build a chain that references itself. Knot-tying is maybe one of the more “mystical” (or “wat”-inducing) techniques you encounter when learning Haskell, but it is a actually a pretty common technique used to implement So, I’ll explain a solution here, and also present some interactive visualizations and animations to try to help explain it all in an intuitive way.</p>
+<h2 id="the-puzzle">The Puzzle</h2>
+<p>Given a string like <code>rgbrgbr</code>, we want to find the minimal string we need that, when repeated, covers the original string. In this case, if we repeat <code>rgb</code>, we recover the original string. For an extra complication, there are wildcard characters that can be filled by anything: ie <code>rgb?g?</code>, can be tiled with <code>rgb</code>, because if we repeat it we get:</p>
+<pre><code>target: rgb?g?
+cycled: rgbrgb
+        ^^^^^^</code></pre>
+<p>For the puzzle, the characters come from one of <code>roygbv</code>. So, a natural idea is to just enumerate all of the possible strings of those characters and see which one of those tiles the original string.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">-- source: https://github.com/mstksg/inCode/tree/master/code-samples/misc/advent-knot.hs#L8-L18</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ot">allCandidates ::</span> <span class="dt">Int</span> <span class="ot">-&gt;</span> [<span class="dt">String</span>]</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>allCandidates n <span class="ot">=</span> <span class="kw">do</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    i <span class="ot">&lt;-</span> [<span class="dv">1</span><span class="op">..</span>n]</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    replicateM i <span class="st">&quot;roygbv&quot;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="ot">findTiler ::</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">String</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>findTiler str <span class="ot">=</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>      fromMaybe str</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> listToMaybe</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> <span class="fu">filter</span> (isPrefixOf str <span class="op">.</span> <span class="fu">cycle</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">$</span> allCandidates (<span class="fu">length</span> str)</span></code></pre></div>
+<p>This is short-circuiting and lazy: each candidate can be ruled out as soon as its first mismatch hits, and we move on immediately.</p>
+<p>To account for wildcards, we just need to modify our equality predicate a bit:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">-- source: https://github.com/mstksg/inCode/tree/master/code-samples/misc/advent-knot.hs#L20-L29</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ot">findTilerWild ::</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">String</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>findTilerWild str <span class="ot">=</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>      fromMaybe str</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> listToMaybe</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> <span class="fu">filter</span> compatible</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">$</span> allCandidates (<span class="fu">length</span> str)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="kw">where</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    compatible tile <span class="ot">=</span> <span class="fu">and</span> <span class="op">$</span> <span class="fu">zipWith</span> match (<span class="fu">cycle</span> tile) str</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    match t <span class="ch">&#39;?&#39;</span> <span class="ot">=</span> <span class="dt">True</span>    <span class="co">-- the reference is a wildcard</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    match t r   <span class="ot">=</span> t <span class="op">==</span> r  <span class="co">-- reference is fixed, must match</span></span></code></pre></div>
+<p>Yeah, this is….not that great when we have larger strings. Try to play around with the performance on strings of different lengths, like <a href="?input=rgb?g?&amp;period=3#knot-tiler" class="loadknot"><code>rgb?g?</code></a> for the easy case, or <a href="?input=?g?rgy?g?rgb&amp;period=3#knot-tiler" class="loadknot"><code>?g?rgy?g?rgb</code></a> for a hard one (see how long it has to search for?).</p>
+<div id="knot-tiler" class="knot-figure knot-tiler">
+
+</div>
+<p>Note that ie if we are trying to hit <code>royg</code>, it is still going to try <em>all</em> 36 of the <code>rrXX</code> candidates, even though none of them start with <code>ro</code>; our comparison process short-circuits within each trial, but the candidate tree search does not prune.</p>
+<p>This solution incidentally <em>does</em> work for Part 1 of the challenge with only short strings, but this isn’t going to work for the longer input in Part 2, sooooo let’s rethink.</p>
+<h2 id="another-way">Another Way</h2>
+<p>From observing the demo, we can see that there is a catastrophic failure mode: we don’t not prune the entire tree of possible candidates even if we know they will all be duds. Even if we knew all of <code>rrXX</code> will fail (because ie, the string starts with <code>ro</code>), our previous solution doesn’t prune that tree and tries them all.</p>
+<p>But, this sort of points to an idea for an optimization: there is on reason to try out anything that doesn’t already match a prefix of the <em>target</em>. So, why not use the prefix as the starting point of our comparison?</p>
+<p>The entire puzzle is <em>really</em> checking for <em>periodicity</em>, so we only need to compare the string against its lagged self. If lagging the string by <code>3</code> gives you the same string, then the string repeats with period <code>3</code>.</p>
+<p>For example, for <code>rgbrgbr</code>, we can try lags of 1, 2, 3…</p>
+<pre><code>try suffix after dropping 1
+r|gbrgbr    &lt;- original string
+ |rgbrgbr   &lt;- lagged string, lag 1
+ |xxxxxx    &lt;- fail
+
+try suffix after dropping 2
+rg|brgbr    &lt;- original string
+  |rgbrgbr  &lt;- lagged string, lag 2
+  |xxxxx    &lt;- fail
+
+try suffix after dropping 3
+rgb|rgbr    &lt;- original string
+   |rgbrgbr &lt;- lagged string, lag 3
+   |^^^^    &lt;- success!</code></pre>
+<p>So we can just iterate over every <em>suffix</em> and see if it equals the target string up until its end. We can use <code>inits xs</code> and <code>tails xs</code> to check each prefix and suffix in order:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>ghci<span class="op">&gt;</span> splits xs <span class="ot">=</span> <span class="fu">zip</span> (inits xs) (tails xs)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>ghci<span class="op">&gt;</span> splits <span class="st">&quot;rgbrg&quot;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>[(<span class="st">&quot;&quot;</span>,<span class="st">&quot;rgbrg&quot;</span>),(<span class="st">&quot;r&quot;</span>,<span class="st">&quot;gbrg&quot;</span>),(<span class="st">&quot;rg&quot;</span>,<span class="st">&quot;brg&quot;</span>),(<span class="st">&quot;rgb&quot;</span>,<span class="st">&quot;rg&quot;</span>),(<span class="st">&quot;rgbr&quot;</span>,<span class="st">&quot;g&quot;</span>),(<span class="st">&quot;rgbrg&quot;</span>,<span class="st">&quot;&quot;</span>)]</span></code></pre></div>
+<p>So, we’ll just search over each split until the first time lagged <code>tails xs</code> equals the original string up until its end.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">-- source: https://github.com/mstksg/inCode/tree/master/code-samples/misc/advent-knot.hs#L31-L42</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ot">findPrefix ::</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">String</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>findPrefix str <span class="ot">=</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">maybe</span> str <span class="fu">fst</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> listToMaybe</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> <span class="fu">filter</span> (<span class="fu">uncurry</span> goodPrefix)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> <span class="fu">drop</span> <span class="dv">1</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">$</span> <span class="fu">zip</span> (inits str) (tails str)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="ot">goodPrefix ::</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">Bool</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>goodPrefix prefix suffix <span class="ot">=</span> <span class="fu">and</span> <span class="op">$</span> <span class="fu">zipWith</span> (<span class="op">==</span>) suffix res</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>  <span class="kw">where</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    res <span class="ot">=</span> prefix <span class="op">++</span> suffix  <span class="co">-- the original string</span></span></code></pre></div>
+<p>We can expand this account for wildcards…</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">-- source: https://github.com/mstksg/inCode/tree/master/code-samples/misc/advent-knot.hs#L44-L58</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ot">findPrefixWild ::</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">String</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>findPrefixWild str <span class="ot">=</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">maybe</span> str <span class="fu">fst</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> listToMaybe</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> <span class="fu">filter</span> (<span class="fu">uncurry</span> goodPrefixWild)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">.</span> <span class="fu">drop</span> <span class="dv">1</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">$</span> <span class="fu">zip</span> (inits str) (tails str)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="ot">goodPrefixWild ::</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">Bool</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>goodPrefixWild prefix suffix <span class="ot">=</span> <span class="fu">and</span> <span class="op">$</span> <span class="fu">zipWith</span> match suffix res</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>  <span class="kw">where</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    res <span class="ot">=</span> prefix <span class="op">++</span> suffix</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    match <span class="ch">&#39;?&#39;</span> _ <span class="ot">=</span> <span class="dt">True</span>    <span class="co">-- either side is a wildcard</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    match _ <span class="ch">&#39;?&#39;</span> <span class="ot">=</span> <span class="dt">True</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>    match a b   <span class="ot">=</span> a <span class="op">==</span> b  <span class="co">-- both fixed, must match</span></span></code></pre></div>
+<div id="knot-shift" class="knot-figure knot-compare">
+<p>In <a href="?input=?g?rgy?g?rgb&amp;period=3#knot-shift" class="loadknot">the default example</a> at period 3, the last pair compared is the <code>b</code> at index 11 and the <code>?</code> at index 8.</p>
+</div>
+<p>You can step through <a href="?input=rgbrgbr&amp;period=1#knot-shift" class="loadknot">lag 1</a>, <a href="?input=rgbrgbr&amp;period=2#knot-shift" class="loadknot">lag 2</a>, and <a href="?input=rgbrgbr&amp;period=3#knot-shift" class="loadknot">lag 3</a> to see the solver in action.</p>
+<p>We need to have wildcards work on either side work too: <a href="?input=rgb?g?&amp;period=3#knot-shift" class="loadknot"><code>rgb?g?</code> at period 3</a> finds the answer, and so does <a href="?input=rg?rgy&amp;period=3#knot-shift" class="loadknot"><code>rg?rgy</code> at period 3</a>, where the <code>?</code> at index 2 lines up with the <code>y</code> at index 5.</p>
+<p>Wow! This is clean. But…it’s incorrect. Do you see why? Try loading <a href="?input=b?bgb?br&amp;period=2#knot-shift" class="loadknot"><code>b?bgb?br</code> at period 2</a> there and see:</p>
+<pre><code>b?|bgb?br
+   b?bgb?br
+   ^^^^^?       &lt;- false positive</code></pre>
+<p>The new method is too lenient: the <code>?</code> at index 5 is constrained to be a <code>g</code> (to match index 3), so the <code>r</code> at index 7 should trigger a failure. But the check can only ever compare <code>r</code> vs <code>?</code>, not the <code>g</code> we know it to be.</p>
+<p>Some other counter-examples where this gives a false positive are <a href="?input=r?g&amp;period=1#knot-shift" class="loadknot"><code>r?g</code> at period 1</a>, where the <code>?</code> gets compared against the <code>r</code> on one side and the <code>g</code> on the other, so the <code>r</code> and <code>g</code> themselves are never compared together. Also check out <a href="?input=rgb?g?g&amp;period=3#knot-shift" class="loadknot"><code>rgb?g?g</code> at period 3</a>, where adding an extra <code>g</code> to a true positive turns things into a false positive. Yikes.</p>
+<h2 id="tying-the-knot">Tying the Knot</h2>
+<p>What we really want to do is to “fill in” the future <code>?</code>s with what they were filled in the last time they were encountered. Here, <code>G</code> will represent the filled in versions.</p>
+<pre><code>b?|bgbGbr
+   b?bgbGbr
+   ^^^^^x</code></pre>
+<p>After seeing <code>g</code>/<code>?</code>, the next time we hit a <code>?</code>, we can fill it in with the letter from two characters back (lag 2)</p>
+<p>This interplay is a little interesting…as we unfold, we fill in, and as we see future <code>?</code>s, we fill in based on the values we filled in recently.</p>
+<p>This might sound familiar – it’s how the classic <code>fibs = 1 : 1 : zipWith (+) fibs (tail fibs)</code> trick works:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>ghci<span class="op">&gt;</span> <span class="kw">let</span> fibs <span class="ot">=</span> <span class="dv">1</span> <span class="op">:</span> <span class="dv">1</span> <span class="op">:</span> <span class="fu">zipWith</span> (<span class="op">+</span>) fibs (<span class="fu">tail</span> fibs)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>ghci<span class="op">&gt;</span> <span class="fu">take</span> <span class="dv">10</span> fibs</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>[<span class="dv">1</span>,<span class="dv">1</span>,<span class="dv">2</span>,<span class="dv">3</span>,<span class="dv">5</span>,<span class="dv">8</span>,<span class="dv">13</span>,<span class="dv">21</span>,<span class="dv">34</span>,<span class="dv">55</span>]</span></code></pre></div>
+<p>We can visualize this by imagining the zip of fibs against two aliases of itself:</p>
+<div id="knot-fibs" class="knot-figure knot-fibs">
+
+</div>
+<p>This is a clear pattern for us to follow: we can refer to the previously generated elements as we generate new ones and use our previously computed values by using <code>zip</code> against self-lagged versions.</p>
+<h3 id="circling-the-solution">Circling the Solution</h3>
+<p>In the same way, our case here is a good candidate knot-tying while unfolding the list, generating new items by zipping with yourself:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co">-- source: https://github.com/mstksg/inCode/tree/master/code-samples/misc/advent-knot.hs#L60-L71</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="ot">goodPrefixKnot ::</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">Bool</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>goodPrefixKnot prefix suffix <span class="ot">=</span> <span class="fu">and</span> <span class="op">$</span> <span class="fu">zipWith</span> match suffix res</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  <span class="kw">where</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">-- zip the pick with the lagged self</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    res <span class="ot">=</span> prefix <span class="op">++</span> <span class="fu">zipWith</span> pick suffix res</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    pick <span class="ch">&#39;?&#39;</span> p <span class="ot">=</span> p  <span class="co">-- use the lagged picked version</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    pick r   _ <span class="ot">=</span> r  <span class="co">-- otherwise keep as-is</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="ot">match ::</span> <span class="dt">Char</span> <span class="ot">-&gt;</span> <span class="dt">Char</span> <span class="ot">-&gt;</span> <span class="dt">Bool</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>match <span class="ch">&#39;?&#39;</span> _ <span class="ot">=</span> <span class="dt">True</span>    <span class="co">-- either side is a wildcard</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>match _ <span class="ch">&#39;?&#39;</span> <span class="ot">=</span> <span class="dt">True</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>match a b   <span class="ot">=</span> a <span class="op">==</span> b  <span class="co">-- both fixed, must match</span></span></code></pre></div>
+<div id="knot-backfill" class="knot-figure knot-backfill">
+<p>In <a href="?input=?g?rgy?g?rgb&amp;period=3#knot-backfill" class="loadknot">this example</a>, follow the <code>y</code> from index 5 to index 8. <code>zipWith match</code> will pit it against the <code>b</code> at index 11.</p>
+</div>
+<p>Try the <a href="?input=b?bgb?br&amp;period=2#knot-backfill" class="loadknot"><code>b?bgb?br</code> example</a> from above, or <a href="?input=r?g????????b&amp;period=3#knot-backfill" class="loadknot"><code>r?g????????b</code> at period 3</a> to watch a single <code>g</code> jump forward twice before it finally collides with the <code>b</code>!</p>
+<p>We can actually simplify this a little more…if you play around with the runner above, you can see that <code>pick</code> has enough information to declare the mismatch immediately. We can substitute a sentinel value like <code>!</code> and our final check is if any conflict markers <code>!</code> exist:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co">-- source: https://github.com/mstksg/inCode/tree/master/code-samples/misc/advent-knot.hs#L73-L82</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="ot">goodPrefixFinal ::</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">String</span> <span class="ot">-&gt;</span> <span class="dt">Bool</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>goodPrefixFinal prefix suffix <span class="ot">=</span> <span class="ch">&#39;!&#39;</span> <span class="ot">`notElem`</span> res</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="kw">where</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">-- zip the pick with the lagged self</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    res <span class="ot">=</span> prefix <span class="op">++</span> <span class="fu">zipWith</span> pick suffix res</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    pick <span class="ch">&#39;?&#39;</span> p <span class="ot">=</span> p <span class="co">-- use the lagged pick version</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    pick r p</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>      <span class="op">|</span> r <span class="op">==</span> p <span class="ot">=</span> r <span class="co">-- consistent</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>      <span class="op">|</span> p <span class="op">==</span> <span class="ch">&#39;?&#39;</span> <span class="ot">=</span> r <span class="co">-- nothing to conflict with</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>      <span class="op">|</span> <span class="fu">otherwise</span> <span class="ot">=</span> <span class="ch">&#39;!&#39;</span> <span class="co">-- conflict</span></span></code></pre></div>
+<p>Because of short-circuiting, this still quits as soon as we find the first conflict.</p>
+<div id="knot-fused" class="knot-figure">
+<p>In <a href="?input=?g?rgy?g?rgb&amp;period=3#knot-fused" class="loadknot">the default example</a>, at index 11, the <code>b</code> and the <code>y</code> together produce a <code>!</code> in <code>res</code>.</p>
+<pre><code>input       ?g?|rgy?g?rgb
+res         ?g?|rgyrgyrg!
+res shifted    |?g?rgyrgyrg!</code></pre>
+</div>
+<p>Try something like <a href="?input=ab??????&amp;period=1#knot-fused" class="loadknot"><code>ab??????</code></a>, or <a href="?input=?g?rgy?g?rgy&amp;period=3#knot-fused" class="loadknot"><code>?g?rgy?g?rgy</code></a> (which passes), and other interesting examples…try to break it!</p>
+<p>Is there a take-away? If you want to generate something that refers to earlier versions of itself, reach for <code>zipWith</code> and some <code>drop</code>/<code>tails</code> delay!</p>
+<p>Anyway, as always, have a great holiday season and merry Christmas. If you do try to work through Advent of Code this year, let me know on <a href="https://twitter.com/mstk" title="Twitter">twitter</a> (I’m <em><span class="citation" data-cites="mstk">@mstk</span></em>) and join us at the libera chat <code>#adventofcode</code> channel. I will be posting my 12-day summary and reflections soon to this blog too once I clean them all up. You can also check out my <a href="https://github.com/mstksg/advent-of-code">solutions repo for all years I’ve participated in</a>.</p>
+<p>If you like these interactive explorers, you might also enjoy my <a href="https://blog.jle.im/entry/degenerate-hyper-dimensional-game-of-life.html">Game of Life Advent of Code</a> post!</p>
+<p>Until next time, happy Haskelling!</p></div><footer><hr><div class="copy-content"><p>Hi, thanks for reading! You can reach me via email at <a href="mailto:justin@jle.im" class="email">justin@jle.im</a>, or at twitter at <a href="https://twitter.com/mstk">@mstk</a>! This post and all others are published under the <a href="https://creativecommons.org/licenses/by-nc-nd/3.0/">CC-BY-NC-ND 3.0</a> license. Corrections and edits via pull request are welcome and encouraged at <a href="https://github.com/mstksg/inCode">the source repository</a>.</p>
+<p>If you feel inclined, or this post was particularly helpful for you, why not consider <a href="https://www.patreon.com/justinle/overview">supporting me on Patreon</a>, or a <a href="bitcoin:3D7rmAYgbDnp4gp4rf22THsGt74fNucPDU">BTC donation</a>? :)</p></div><div class="clear"></div><ul class="entry-series"><li><div>This entry is a part of a series called <b>&quot;Advent of Code&quot;</b>.  Find the rest of the entries in this series at its <a href="https://blog.jle.im/entries/series/+advent-of-code.html" class="tag-a-series" title="+Advent of Code"> series history</a>.</div></li></ul><ul class="tag-list"><li><a href="https://blog.jle.im/entries/tagged/advent-of-code.html" class="tag-a-tag">#advent of code</a></li><li><a href="https://blog.jle.im/entries/tagged/interactive.html" class="tag-a-tag">#interactive</a></li><li><a href="https://blog.jle.im/entries/tagged/laziness.html" class="tag-a-tag">#laziness</a></li><li><a href="https://blog.jle.im/entries/category/@haskell.html" class="tag-a-category">@HASKELL</a></li><li><a href="https://blog.jle.im/entries/series/+advent-of-code.html" class="tag-a-series">+Advent of Code</a></li></ul><aside class="social-buttons"><div class="custom-social-buttons"><div class="custom-social-button"><a href="https://www.reddit.com/submit" onclick="window.location = &#39;https://www.reddit.com/submit?url=&#39;+ encodeURIComponent(window.location); return false"><img src="https://www.reddit.com/static/spreddit7.gif" alt="submit to reddit"></a></div></div></aside><nav class="next-prev-links"><ul><li class="prev-entry-link">&larr; <a href="https://blog.jle.im/entry/five-point-haskell-part-2-unconditional-election.html">&quot;Five-Point Haskell&quot;: Unconditional Election (via Parametricity)</a> (Previous)</li></ul></nav></footer></article><div class="post-entry"><div class="tile"><div id="disqus_thread"></div><script type="text/javascript">var disqus_config = function () {
+    this.page.url = 'https://blog.jle.im/entry/shift-register-tape-scans.html';
+    this.page.identifier = 'advent-knot';
+};
+(function() {
+    var d = document, s = d.createElement('script');
+    s.src = '//incode.disqus.com/embed.js';
+    s.setAttribute('data-timestamp', +new Date());
+    (d.head || d.body).appendChild(s);
+})();
+</script><noscript>Please enable JavaScript to view the <a href="http://disqus.com/?ref_noscript">comments powered by Disqus.</a><br></noscript><a href="http://disqus.com" class="dsq-brlink">Comments powered by <span class="logo-disqus">Disqus</span></a></div></div></div></div></div><div id="footer-container"><div id="footer-content"><div class="tile"><div class="footer-copyright">&copy; 2020 Justin Le <span class="license-link">(<a href="https://creativecommons.org/licenses/by-nc-nd/3.0/" class="license">CC-BY-NC-ND 3.0</a>)</span></div><div class="footer-follow social-follows"><ul class="social-follows-list"><li><ul class="social-follows-list-social"><li><a class="social-follow-twitter" title="Follow me on Twitter!" href="https://twitter.com/intent/user?user_id=mstk" onclick="window.open(
+  &#39;http://twitter.com/intent/user?user_id=907281&#39;,
+  &#39;facebook-share-dialog&#39;,
+  &#39;width=550,height=520&#39;);
+return false;
+">Twitter</a></li><li><a class="social-follow-github" title="Fork me on Github!" href="https://github.com/mstksg">Github</a></li><li><a class="social-follow-twitch" title="Watch me on Twitch!" href="https://www.twitch.tv/justin_l">Twitch</a></li><li><a class="social-follow-patreon" title="Support me on Patreon!" href="https://www.patreon.com/justinle/overview">Patreon</a></li><li><a class="social-follow-gplus" title="Add me on Google+!" href="https://plus.google.com/+JustinLe">Google+</a></li><li><a class="social-follow-keybase" title="Track me on Keybase!" href="https://keybase.io/mstksg">Keybase</a></li><li><a class="social-follow-linkedin" title="Connect with me on LinkedIn!" href="https://linkedin.com/in/lejustin">LinkedIn</a></li><li><a class="social-follow-bitcoin" title="Donate via bitcoin!" href="bitcoin:3D7rmAYgbDnp4gp4rf22THsGt74fNucPDU">Bitcoin</a></li></ul></li><li><ul class="social-follows-list-site"><li><a class="social-follow-rss" title="Subscribe to my RSS Feed!" href="http://feeds.feedburner.com/incodeblog">RSS</a></li><li><a class="social-follow-email" title="Subscribe to the mailing list!" href="https://feedburner.google.com/fb/a/mailverify?loc=en_US&amp;uri=incodeblog">Mailing list</a></li></ul></li></ul></div></div></div></div></body></html>

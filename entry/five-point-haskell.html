@@ -1,0 +1,132 @@
+<!DOCTYPE HTML>
+<html><head><title>Five Point Haskell · in Code</title><meta name="description" content="Weblog of Justin Le, covering various adventures in programming and explorations in the worlds of computation physics, and knowledge.
+"><meta http-equiv="Content-Type" content="text/html;charset=utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta name="flattr:id" content="3p9jqr"><meta property="og:site_name" content="in Code"><meta property="og:description" content="Uhh I’m going to use this for planning. To make sure we don’t accidentally use the same example for all of them and we have enough to go around."><meta property="og:type" content="article"><meta property="og:title" content="Five Point Haskell"><meta property="og:image" content="https://blog.jle.im/img/site_logo.jpg"><meta property="og:locale" content="en_US"><meta property="og:url" content="https://blog.jle.im/entry/five-point-haskell.html"><meta name="twitter:card" content="summary"><meta name="twitter:creator:id" content="mstk"><link rel="author" href="https://plus.google.com/107705320197444500140"><link rel="alternate" type="application/rss+xml" title="in Code (RSS Feed)" href="http://feeds.feedburner.com/incodeblog"><link rel="canonical" href="https://blog.jle.im/entry/five-point-haskell.html"><link href="https://blog.jle.im/favicon.ico" rel="shortcut icon"><link href="https://blog.jle.im/css/toast.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/font.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/main.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/page/entry.css" rel="stylesheet" type="text/css"><link href="https://blog.jle.im/css/pygments.css" rel="stylesheet" type="text/css"><script type="text/javascript">var page_data = {};
+var disqus_shortname='incode';
+</script><script>(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+})(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+ga('create', 'UA-443711-8', 'jle.im');
+ga('send', 'pageview');
+</script><script id="MathJax-script" async="" src="https://cdn.jsdelivr.net/npm/mathjax@3.0.1/es5/tex-mml-chtml.js"></script><script type="text/javascript" src="//ajax.googleapis.com/ajax/libs/jquery/1.10.2/jquery.min.js"></script><script type="text/javascript" src="https://blog.jle.im/js/page/entry_toc.js"></script><script type="text/javascript" src="https://blog.jle.im/js/disqus_count.js"></script><script type="text/javascript" src="https://blog.jle.im/js/social.js"></script><script type="text/javascript" src="https://blog.jle.im/js/jquery/jquery.toc.js"></script><script type="text/javascript" src="https://blog.jle.im/purescript/entry.js"></script></head><body><div id="fb-root"><script>(function(d, s, id) {
+ var js, fjs = d.getElementsByTagName(s)[0];
+ if (d.getElementById(id)) return;
+ js = d.createElement(s); js.id = id;
+ js.src = "//connect.facebook.net/en_US/all.js#xfbml=1&appId=641852699171929";
+ fjs.parentNode.insertBefore(js, fjs);
+}(document, 'script', 'facebook-jssdk'));
+</script></div><div id="header-container"><div id="navbar-container" class="tile"><nav id="navbar-content"><div class="nav-info"><h1 class="site-title"><a href="https://blog.jle.im/" class="nav-title">in Code</a></h1><span class="nav-author">Justin Le</span></div><ul class="nav-links"><li><a href="https://blog.jle.im/">home</a></li><li><a href="https://blog.jle.im/entries.html">archives</a></li><li><a href="https://cv.jle.im">cv</a></li><div class="clear"></div></ul></nav></div><div id="header-content"></div></div><div id="body-container" class="container"><div id="main-container" class="grid"><div class="entry-section unit span-grid" role="main"><article class="tile article"><header><div class="unposted-banner">Unposted entry</div><h1 id="title">Five Point Haskell</h1><p class="entry-info">by <a class="author" href="https://blog.jle.im/">Justin Le</a></p><p><span class="source-info"><a class="source-link" href="https://github.com/mstksg/inCode/tree/master/copy/entries/five-point-haskell.md">Source</a><span class="info-separator"> &diams; </span><a class="source-link" href="https://github.com/mstksg/inCode/tree/gh-pages/entry/five-point-haskell.md">Markdown</a><span class="info-separator"> &diams; </span><a class="source-link" href="https://blog.jle.im/entry/five-point-haskell.tex">LaTeX</a><span class="info-separator"> &diams; </span></span>Posted in <a href="https://blog.jle.im/entries/category/@haskell.html" class="tag-a-category" title="Functional, pure, non-strict, statically and strongly typed, natively
+compiled...really just the king of great languages.
+">Haskell</a><span class="info-separator"> &diams; </span><a class="comment-link" href="#disqus_thread">Comments</a></p></header><hr><aside class="contents-container"><h5 id="contents-header">Contents</h5><div id="toc"></div></aside><div class="main-content copy-content"><p>Uhh I’m going to use this for planning. To make sure we don’t accidentally use the same example for all of them and we have enough to go around.</p>
+<h2 id="total-depravity">Total Depravity</h2>
+<p>Idea: Any mistake/bug that could be made will eventually be made, don’t trust your mental modeling abilities</p>
+<p>Theme: “Postmortems” of real world accidents, programming gore.</p>
+<ul>
+<li>ID mixups (2022 Atlassian Outage)</li>
+<li>Phantoms for environments (2017 Digital Ocean Outage)</li>
+<li>Units (Mars Orbiter Failure)</li>
+<li>Billion dollar problem — sigil values</li>
+<li>Use-after-free — continuations, Acquire, ResourceT</li>
+<li>Shotgun validation/parser inside database, accidentally save unvalidated data</li>
+<li>Boolean blindness</li>
+</ul>
+<h2 id="unconditional-election">Unconditional Election</h2>
+<p>Idea: Parametrically polymorphic code will pre-destine what functions are possible. Take advantage of it to enforce invariants and what you can write, instead of using ie refinement types or postconditions.</p>
+<p>Theme: Guessing game, what functions are allowed?</p>
+<p>Be careful to not frame the programmer as the person who is electing the terms. Frame it as the type system electing the valid terms</p>
+<p>Give away your free will – just be elective! constraint is liberation.</p>
+<p>Oh that’s the key: “Constraint is liberation”! it is not by works or foreseen faith! the more you surrender….the safer you are! principle of least strength! also can maybe combine with purity in multi-threaded. restrictions are better.</p>
+<p>Principle of Least Strength</p>
+<ul>
+<li>Parametric polymorphism — guess the implementation
+<ul>
+<li><code>[Int] -&gt; [Int]</code> vs <code>[a] -&gt; [a]</code></li>
+<li>Compare with refinement types</li>
+</ul></li>
+<li>higher-kinded data, parametric over functors</li>
+<li>Subtyping via parametric polymorphism</li>
+<li>Phantoms + parametric polymoirphism, restrictions, ST trick</li>
+<li>Princple of least strength, Monad vs Applicative
+<ul>
+<li>typeclass-based limitation of functions</li>
+</ul></li>
+</ul>
+<h2 id="limited-atonement">Limited Atonement</h2>
+<p>Idea: Know precisely what each type proves, and do not mistake a limited proof for universal safety. Type safety comes in successively stronger levels, each establishing a particular proposition rather than making a value safe in every possible sense.</p>
+<p>Theme: “Seven Levels of Type Safety”. Begin with a weak representation and progress through semantic newtypes, smart constructors, validated types, successive states, witnesses, and proofs. At every level, name both what has become impossible and what remains outside the guarantee.</p>
+<ul>
+<li>A guarantee need not prove everything in order to be real.</li>
+<li>Each type-level guarantee is limited by the proposition it expresses.</li>
+<li><code>Text</code> -&gt; semantic <code>newtype</code> -&gt; smart-constructed value -&gt; validated value.</li>
+<li>Lists -&gt; <code>NonEmpty</code>; unchecked indices -&gt; finite indices.</li>
+<li>A record full of <code>Maybe</code> fields -&gt; explicit successive states.</li>
+<li>Runtime state machine -&gt; state-indexed transitions and witnesses.</li>
+<li>Structural validity vs semantic validity vs environmental or temporal facts.</li>
+<li>Passing one boundary does not make a value universally “validated” or safe.</li>
+</ul>
+<p>Joy: A limited guarantee can still be trusted completely. We can rest in the specific claim a type establishes without requiring it to settle every other question about the value.</p>
+<p>Nuance: “Limited” does not mean defective or partially enforced. <code>NonEmpty a</code> proves nonemptiness because that is the proposition it expresses; it says nothing about sorting, uniqueness, authorization, freshness, or facts about the outside world.</p>
+<p>Analogy boundary: This is not an analogy between the programmer’s judgment and God’s choice of whom to redeem. The Haskeller is not deciding what deserves “atonement,” and a type provides nothing analogous to salvation. The parallel is only that limitation does not imply ineffectiveness: a formal proposition may be narrow while remaining completely trustworthy within its actual scope.</p>
+<p>Opposed programming heresy: all-or-nothing type safety — either demanding that a type prove everything before it counts as useful, or pretending that one “validated” type has abolished every relevant way its value can be wrong.</p>
+<h2 id="irresistible-grace">Irresistible Grace</h2>
+<p>Idea: Purity is not merely offered as a discipline. In ordinary safe Haskell, a function that declares no effects cannot secretly perform IO. When an effectful dependency enters, that truth irresistibly propagates through every caller that depends on it.</p>
+<p>Theme: The declaration is effectual. What the type declares pure, the language keeps pure; callers may positively rely upon it.</p>
+<ul>
+<li>Pure and effectful versions of the same apparent function signature.</li>
+<li>Substitution, common-subexpression elimination, memoization, and sharing.</li>
+<li>Laziness and freedom to choose evaluation order.</li>
+<li>Deterministic testing without constructing a simulated world.</li>
+<li>Parallel evaluation without hidden races caused by the pure code.</li>
+<li>When a deep dependency gains <code>IO</code>, the truth propagates to its callers.</li>
+<li>Haskell does not condemn effects; <code>IO</code> gives them an honest form.</li>
+<li>Contrast with languages where purity is invisible in ordinary function types and survives only through programmer cooperation.</li>
+</ul>
+<p>Joy: We do not have to trust the implementation author’s discipline. We can rest in the absence of hidden effects, reason locally, and refactor with confidence. Compiler errors carry a newly introduced effect even to forgotten edges of the call graph.</p>
+<p>Nuance: Haskell does not force the whole program to be pure. It forces the boundary to be truthful. This claim is about ordinary safe Haskell, not escape hatches such as <code>unsafePerformIO</code>.</p>
+<p>Analogy boundary: The language mechanically enforces a human-designed formal distinction. It does not play the role of God, renew a human will, bestow spiritual grace, or exercise divine judgment. The parallel is only between a grace that accomplishes what it intends and a declaration of purity on which callers can actually rely.</p>
+<p>Opposed programming heresy: Optional Grace — purity is merely a programmer’s intention and may be silently revoked without changing the declared interface.</p>
+<h2 id="perseverance-of-the-saints">Perseverance of the Saints</h2>
+<p>Idea: Persistent data structures. Producing a new version does not destroy or rewrite the old one. The old value perseveres, while the new value shares as much of its structure as possible.</p>
+<p>Theme: Start with lists and shared tails, then generalize to persistent maps, sets, sequences, and tries.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>xs <span class="ot">=</span> [<span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>]</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>ys <span class="ot">=</span> <span class="dv">1</span> <span class="op">:</span> xs</span></code></pre></div>
+<p><code>xs</code> remains the same value, and <code>ys</code> reuses it rather than copying it.</p>
+<ul>
+<li>New roots and shared immutable nodes instead of destructive update.</li>
+<li>Old versions, snapshots, undo, speculative computation, and history.</li>
+<li>Safe concurrent reading without defensive copies or locks around the data.</li>
+<li>Structural sharing makes immutability practical rather than copy-heavy.</li>
+<li>Laziness can share computations as well as already-constructed data.</li>
+<li>Garbage collection removes unreachable versions; persistence does not mean retaining every historical value forever.</li>
+</ul>
+<p>Joy: Nothing already entrusted to a caller can be changed behind its back. We can move forward without destroying the past, experiment without losing the last good state, and share without fear that a distant consumer will rewrite the ground beneath us.</p>
+<p>Nuance: Persistence does not mean that no bad successor can be created, nor that every version remains reachable forever. It means that producing a successor does not mutate its predecessor. Preservation still operates through concrete means: immutable nodes, roots, sharing, and garbage collection.</p>
+<p>Analogy boundary: Persistent data structures model only nondestructive preservation of values. They do not model persons, salvation, sanctification, or God’s covenant faithfulness, and the runtime is not cast in God’s preserving role. The analogy chiefly concerns the joy of moving forward without losing what was already securely possessed.</p>
+<p>Opposed programming heresy: destructive succession — the belief that creating the next state requires overwriting the state that came before, so every observer must preserve itself through copying, locking, or coordination.</p>
+<h2 id="three-factor-lens-for-every-point">Three-Factor Lens for Every Point</h2>
+<p>Each post should do more than state a technical doctrine and argue that it is correct. It should explicitly develop three aspects of its theological source:</p>
+<ol type="1">
+<li><strong>Joy:</strong> What peace, freedom, hope, gratitude, or confidence does the doctrine give the Christian, and what analogous joy does the programming principle give the programmer?</li>
+<li><strong>Nuance:</strong> What common caricature does the doctrine reject? State the programming principle precisely enough that the analogy does not depend on that caricature.</li>
+<li><strong>Opposed error:</strong> What historical theological error was the doctrine answering, and what corresponding <em>programming heresy</em> does the post reject?</li>
+</ol>
+<p>“Programming heresy” is intentionally playful. Do not imply that the analogous programming belief, or a present-day Christian tradition used for comparison, is literally a damnable theological heresy.</p>
+<h2 id="series-wide-theological-boundary">Series-Wide Theological Boundary</h2>
+<p>These posts compare limited structural and pastoral features of Reformed doctrines with lessons from typed functional programming. Haskell is not God; the compiler does not enact divine judgment; typechecking is not election, righteousness, atonement, grace, or salvation; and encoding a human decision in a type system does not elevate it to God’s wisdom or authority.</p>
+<p>The programming systems in these analogies are human-designed, fallible in scope, and capable of proving only the formal claims they express. The “joys” are analogous forms of relief, confidence, and freedom from carrying every concern mentally, not equivalents of Christian assurance or hope. Whenever an analogy suggests that a compiler occupies God’s role, that human formal judgment rivals God’s judgment, or that technical correctness has moral or salvific worth, the analogy has exceeded its purpose and must be rejected.</p></div><footer><hr><div class="copy-content"><p>Hi, thanks for reading! You can reach me via email at <a href="mailto:justin@jle.im" class="email">justin@jle.im</a>, or at twitter at <a href="https://twitter.com/mstk">@mstk</a>! This post and all others are published under the <a href="https://creativecommons.org/licenses/by-nc-nd/3.0/">CC-BY-NC-ND 3.0</a> license. Corrections and edits via pull request are welcome and encouraged at <a href="https://github.com/mstksg/inCode">the source repository</a>.</p>
+<p>If you feel inclined, or this post was particularly helpful for you, why not consider <a href="https://www.patreon.com/justinle/overview">supporting me on Patreon</a>, or a <a href="bitcoin:3D7rmAYgbDnp4gp4rf22THsGt74fNucPDU">BTC donation</a>? :)</p></div><div class="clear"></div><ul class="entry-series"></ul><ul class="tag-list"><li><a href="https://blog.jle.im/entries/tagged/functional-programming.html" class="tag-a-tag">#functional programming</a></li><li><a href="https://blog.jle.im/entries/tagged/type-safety.html" class="tag-a-tag">#type safety</a></li><li><a href="https://blog.jle.im/entries/category/@haskell.html" class="tag-a-category">@HASKELL</a></li></ul><aside class="social-buttons"><div class="custom-social-buttons"><div class="custom-social-button"><a href="https://www.reddit.com/submit" onclick="window.location = &#39;https://www.reddit.com/submit?url=&#39;+ encodeURIComponent(window.location); return false"><img src="https://www.reddit.com/static/spreddit7.gif" alt="submit to reddit"></a></div></div></aside><nav class="next-prev-links"><ul><li class="next-entry-link">(Next) <a href="https://blog.jle.im/entry/introducing-in-code.html">Introducing &quot;in Code&quot;!</a> &rarr;</li></ul></nav></footer></article><div class="post-entry"><div class="tile"><div id="disqus_thread"></div><script type="text/javascript">var disqus_config = function () {
+    this.page.url = 'https://blog.jle.im/entry/five-point-haskell.html';
+    this.page.identifier = 'five-point-haskell';
+};
+(function() {
+    var d = document, s = d.createElement('script');
+    s.src = '//incode.disqus.com/embed.js';
+    s.setAttribute('data-timestamp', +new Date());
+    (d.head || d.body).appendChild(s);
+})();
+</script><noscript>Please enable JavaScript to view the <a href="http://disqus.com/?ref_noscript">comments powered by Disqus.</a><br></noscript><a href="http://disqus.com" class="dsq-brlink">Comments powered by <span class="logo-disqus">Disqus</span></a></div></div></div></div></div><div id="footer-container"><div id="footer-content"><div class="tile"><div class="footer-copyright">&copy; 2020 Justin Le <span class="license-link">(<a href="https://creativecommons.org/licenses/by-nc-nd/3.0/" class="license">CC-BY-NC-ND 3.0</a>)</span></div><div class="footer-follow social-follows"><ul class="social-follows-list"><li><ul class="social-follows-list-social"><li><a class="social-follow-twitter" title="Follow me on Twitter!" href="https://twitter.com/intent/user?user_id=mstk" onclick="window.open(
+  &#39;http://twitter.com/intent/user?user_id=907281&#39;,
+  &#39;facebook-share-dialog&#39;,
+  &#39;width=550,height=520&#39;);
+return false;
+">Twitter</a></li><li><a class="social-follow-github" title="Fork me on Github!" href="https://github.com/mstksg">Github</a></li><li><a class="social-follow-twitch" title="Watch me on Twitch!" href="https://www.twitch.tv/justin_l">Twitch</a></li><li><a class="social-follow-patreon" title="Support me on Patreon!" href="https://www.patreon.com/justinle/overview">Patreon</a></li><li><a class="social-follow-gplus" title="Add me on Google+!" href="https://plus.google.com/+JustinLe">Google+</a></li><li><a class="social-follow-keybase" title="Track me on Keybase!" href="https://keybase.io/mstksg">Keybase</a></li><li><a class="social-follow-linkedin" title="Connect with me on LinkedIn!" href="https://linkedin.com/in/lejustin">LinkedIn</a></li><li><a class="social-follow-bitcoin" title="Donate via bitcoin!" href="bitcoin:3D7rmAYgbDnp4gp4rf22THsGt74fNucPDU">Bitcoin</a></li></ul></li><li><ul class="social-follows-list-site"><li><a class="social-follow-rss" title="Subscribe to my RSS Feed!" href="http://feeds.feedburner.com/incodeblog">RSS</a></li><li><a class="social-follow-email" title="Subscribe to the mailing list!" href="https://feedburner.google.com/fb/a/mailverify?loc=en_US&amp;uri=incodeblog">Mailing list</a></li></ul></li></ul></div></div></div></div></body></html>
