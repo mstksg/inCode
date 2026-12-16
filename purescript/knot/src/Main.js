@@ -120,6 +120,10 @@ function mountDiagram(root, id, api, spec) {
   const scroller = find(".knot-scroll");
   const timeline = find(".knot-timeline input");
   const track = find(".knot-track");
+  const ticks = document.createElement("div");
+  ticks.className = "knot-ticks";
+  ticks.setAttribute("aria-hidden", "true");
+  track.append(ticks);
   const counter = find(".knot-timeline output");
   const status = find(".knot-status");
   const equation = find(".knot-reduction");
@@ -432,6 +436,18 @@ function mountDiagram(root, id, api, spec) {
       scale = spec.timelineScale
         ? spec.timelineScale(extent)
         : linearScale(extent);
+      // Optional scale ticks: {position, label?}; labelled ones are major.
+      const marks = scale.ticks || [];
+      const lo = scale.toPosition(minCursor);
+      const reach = total ? scale.toPosition(total) : lo;
+      track.classList.toggle("has-ticks", marks.length > 0);
+      ticks.innerHTML = marks
+        .map((t) => {
+          const at = scale.max > lo ? (t.position - lo) / (scale.max - lo) : 0;
+          const cls = `knot-tick${t.label !== undefined ? " major" : ""}${t.position > reach ? " unreached" : ""}`;
+          return `<span class="${cls}" style="--at: ${at}">${t.label !== undefined ? `<span>${t.label}</span>` : ""}</span>`;
+        })
+        .join("");
     },
     setValid(isValid, errorMsg) {
       valid = isValid;
@@ -703,6 +719,11 @@ function formatCount(n) {
   return `${digits[0]}.${digits.slice(1, 3)}×10${exponent}`;
 }
 
+function power(k) {
+  if (k < 3) return `1${"0".repeat(k)}`; // no `**`: the minifier can't parse it
+  return `10${Array.from(String(k), (d) => superscripts[d]).join("")}`;
+}
+
 function tilerSpec(_root, api) {
   const alphabet = api.tilerAlphabet;
   let input = "";
@@ -745,12 +766,28 @@ function tilerSpec(_root, api) {
     ],
     formatCursor: formatCount,
 
-    // Logarithmic, snapped to whole candidates.
+    // Logarithmic, snapped to whole candidates, ticked at powers of 10.
     timelineScale(extent) {
       const steps = 10000;
       const span = Math.log(Number(extent));
+      const top = Math.log10(Number(extent));
+      const decades = Math.floor(top + 1e-9);
+      const at = (log10) => Math.round((steps * log10 * Math.LN10) / span);
+      const stride =
+        [1, 2, 5, 10, 20, 25, 50].find((s) => decades / s <= 6) || 100;
+      const ticks = [];
+      for (let k = 0; k <= decades; k++) {
+        if (k % stride === 0) ticks.push({ position: at(k), label: power(k) });
+        else if (decades <= 60) ticks.push({ position: at(k) });
+        if (decades > 3) continue;
+        for (let m = 2; m <= 9; m++) {
+          const log = k + Math.log10(m);
+          if (log <= top) ticks.push({ position: at(log) });
+        }
+      }
       return {
         max: steps,
+        ticks,
         toPosition: (c) => Math.round((steps * Math.log(Number(c))) / span),
         fromPosition(p) {
           const rank = BigInt(Math.round(Math.exp((p / steps) * span)));

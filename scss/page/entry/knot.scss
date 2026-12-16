@@ -286,6 +286,39 @@
     display: flex;
     align-items: center;
   }
+  // Room for tick labels below, mirrored above to keep the bar centred.
+  .knot-track.has-ticks {
+    padding: 13px 0;
+  }
+  .knot-ticks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .knot-tick {
+    position: absolute;
+    left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb)));
+    top: calc(50% + 7px);
+    width: 1px;
+    height: 3px;
+    background: var(--muted);
+  }
+  .knot-tick.major {
+    height: 6px;
+  }
+  .knot-tick.unreached {
+    opacity: 0.4;
+  }
+  .knot-tick span {
+    position: absolute;
+    top: 6px;
+    left: 0;
+    transform: translateX(-50%);
+    color: var(--muted);
+    font-size: 9px;
+    line-height: 1;
+    white-space: nowrap;
+  }
   .knot-track input {
     flex: 1;
     min-width: 0;
