@@ -300,11 +300,15 @@
     left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb)));
     top: calc(50% + 7px);
     width: 1px;
-    height: 3px;
+    height: 4px;
     background: var(--muted);
   }
   .knot-tick.major {
     height: 6px;
+  }
+  .knot-tick.minor {
+    height: 2px;
+    opacity: 0.75;
   }
   .knot-tick.unreached {
     opacity: 0.4;

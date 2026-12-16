@@ -465,7 +465,8 @@ function mountDiagram(root, id, api, spec) {
       scale = spec.timelineScale
         ? spec.timelineScale(extent)
         : linearScale(extent);
-      // Optional scale ticks: {position, label?}; labelled ones are major.
+      // Optional scale ticks: {position, label?, minor?}; labelled ones are
+      // major.
       const marks = scale.ticks || [];
       const lo = scale.toPosition(minCursor);
       const reach = total ? scale.toPosition(total) : lo;
@@ -473,7 +474,9 @@ function mountDiagram(root, id, api, spec) {
       ticks.innerHTML = marks
         .map((t) => {
           const at = scale.max > lo ? (t.position - lo) / (scale.max - lo) : 0;
-          const cls = `knot-tick${t.label !== undefined ? " major" : ""}${t.position > reach ? " unreached" : ""}`;
+          const size =
+            t.label !== undefined ? " major" : t.minor ? " minor" : "";
+          const cls = `knot-tick${size}${t.position > reach ? " unreached" : ""}`;
           return `<span class="${cls}" style="--at: ${at}">${t.label !== undefined ? `<span>${t.label}</span>` : ""}</span>`;
         })
         .join("");
@@ -819,10 +822,11 @@ function tilerSpec(_root, api) {
       for (let k = 0; k <= decades; k++) {
         if (k % stride === 0) ticks.push({ position: at(k), label: power(k) });
         else if (decades <= 60) ticks.push({ position: at(k) });
-        if (decades > 3) continue;
+        // 2×, 3×, … 9× within each decade, bunching up toward the next power.
+        if (decades > 12) continue;
         for (let m = 2; m <= 9; m++) {
           const log = k + Math.log10(m);
-          if (log <= top) ticks.push({ position: at(log) });
+          if (log <= top) ticks.push({ position: at(log), minor: true });
         }
       }
       return {
