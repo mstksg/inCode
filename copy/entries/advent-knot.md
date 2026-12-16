@@ -145,7 +145,7 @@ equals the original string up until its end.
 !!!misc/advent-knot.hs "findPrefix ::" "goodPrefix ::"
 ```
 
-We can expand this to our wildcard version...
+We can expand this account for wildcards...
 
 ```haskell
 !!!misc/advent-knot.hs "findPrefixWild ::" "goodPrefixWild ::"
