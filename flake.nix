@@ -71,7 +71,7 @@
             '';
             buildPhase = ''
               export XDG_CACHE_HOME=$(mktemp -d)
-              ${haskell}/bin/inCode-build build
+              ${haskell}/bin/inCode-build build +RTS -M10g -RTS
             '';
             installPhase = ''
               mkdir -p "$out/dist"
@@ -102,11 +102,42 @@
               ${lib.concatStringsSep "\n" (lib.mapAttrsToList buildSingleDep inCode.purescript)}
             '';
         all-js-globs = lib.flatten (lib.mapAttrsToList (name: value: value.globs) inCode.purescript);
+        deploy = pkgs.writeShellApplication {
+          name = "deploy";
+          runtimeInputs = [ pkgs.git pkgs.coreutils ];
+          text = ''
+            rev='${self.shortRev or "dirty"}'
+            if [ "$rev" = dirty ]; then
+              echo "Uncommitted changes; commit first so the deploy matches a commit." >&2
+              exit 1
+            fi
+            dist='${inCode.web}/dist'
+            cd "$(git rev-parse --show-toplevel)"
+
+            index="$(mktemp -u)"
+            trap 'rm -f "$index"' EXIT
+            GIT_INDEX_FILE="$index" git --work-tree="$dist" add -A -f .
+            tree="$(GIT_INDEX_FILE="$index" git write-tree)"
+            commit="$(git commit-tree "$tree" -m "Deploy $rev to GitHub pages (local build)")"
+
+            echo "Built $(git ls-tree -r "$commit" | wc -l) files from $rev as $commit"
+            read -r -p "Force-push to origin/gh-pages? [y/N] " answer
+            if [ "$answer" != y ]; then
+              echo "Not pushed."
+              exit 0
+            fi
+            git push --force origin "$commit:refs/heads/gh-pages"
+          '';
+        };
       in
       {
         packages = {
           inherit inCode;
           default = inCode.web;
+        };
+        apps.deploy = {
+          type = "app";
+          program = "${deploy}/bin/deploy";
         };
         devShells = {
           haskell-dev = haskellFlake.devShell;
